@@ -131,7 +131,8 @@ Base: OrcaSlicer's `0.16mm High Quality @Anycubic Kobra X`, with the values abov
 
 | Symptom | Fix |
 |---|---|
-| Preset doesn't appear after import | Make sure a Kobra X printer is selected, then re-import. Older Slicer Next builds may need *File → Import → Import Configs* with the slicer restarted afterwards. |
+| "0 configs imported" | You have an old copy of the preset. Download it again from Bauble Maker or `profiles/`. Older copies lacked the `version` field that Anycubic Slicer Next requires. |
+| Preset doesn't appear after import | Make sure a Kobra X printer is selected, then re-import. If it's still missing, restart the slicer. |
 | All parts come in as filament 1 | Your slicer build ignored the embedded assignment. Set each part to the number its name starts with (`F2 - …` → filament 2). |
 | Slicer asks to load as a single object | Answer **Yes**. Each half is one object with several parts. |
 | Prime tower overlaps a part | Drag the tower into the empty back-left area, or download the parts separately. |
