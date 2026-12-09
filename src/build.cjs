@@ -18,5 +18,5 @@ for(const [id,name,a,b,sample] of F){ const files=[];
  for(const n of [a,b]){ if(!n) continue; const p=path.join(__dirname,'..','fonts',n+'-normal.woff'); data[n]=fs.readFileSync(p).toString('base64'); files.push(n);}
  list.push({id,name,files,cyr:!!b,sample});}
 let html=fs.readFileSync(path.join(__dirname,'template.html'),'utf8');
-html=html.replace('/*FONTS*/',()=>JSON.stringify({list,data})).replace('/*GEOM*/',()=>fs.readFileSync(path.join(__dirname,'geom.js'),'utf8'));
+html=html.replace('/*FONTS*/',()=>JSON.stringify({list,data})).replace('/*PROFILE*/',()=>{const d=path.join(__dirname,'..','profiles');const f=fs.readdirSync(d).find(x=>x.endsWith('.json'));return JSON.stringify(JSON.parse(fs.readFileSync(path.join(d,f),'utf8'))).replace(/</g,'\\u003c');}).replace('/*GEOM*/',()=>fs.readFileSync(path.join(__dirname,'geom.js'),'utf8'));
 fs.writeFileSync(path.join(__dirname,'..','index.html'),html); console.log('bytes',html.length);
