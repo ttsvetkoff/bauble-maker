@@ -11,7 +11,7 @@ This is a one-time setup of Anycubic Slicer Next so that every bauble from [Baub
 | Filament per part (F1–F4) | Inside every exported 3MF | Automatic |
 | Plate layout, prime tower clearance | Inside every exported 3MF | Automatic |
 | Print settings (layers, walls, seam, speeds) | Process preset **Bauble Silk Smooth 0.12mm @AC KX** | Once, [step 2](#step-2-create-the-process-preset) |
-| Temperatures, fan, flow, pressure advance | Filament presets, one per spool | Once per spool, [steps 3–4](#step-3-create-a-filament-preset-per-spool) |
+| Temperatures, fan, flow, pressure advance | Filament preset (Anycubic PLA Silk, calibrated) | Once, [steps 3–4](#step-3-set-up-the-filament) |
 | Plate type and selected presets | Remembered by the slicer | Once, [step 5](#step-5-leave-everything-selected) |
 | Thread alignment correction | Your browser, in Bauble Maker | Once, [step 6](#step-6-run-the-alignment-test) |
 
@@ -169,25 +169,25 @@ You only change the settings listed below. Leave everything else as the starting
 | Prime volume 45 mm³ | Pale lettering doesn't pick up a tint from red. |
 | Speeds capped at 100 mm/s | Faster gives matte streaks and weaker layers on silk. |
 
-## Step 3: Create a filament preset per spool
+## Step 3: Set up the filament
 
-Do this for each silk colour you own:
+For Anycubic PLA Silk, the built-in **Anycubic PLA Silk** preset is the right starting point. Keep its temperatures.
 
-1. In a filament slot, select **Anycubic PLA Silk** (`@Anycubic Kobra X 0.4 nozzle`). For another brand, start from that brand's silk preset or from Anycubic PLA Silk.
-2. Click the **edit** (pencil) icon next to the slot.
-3. Set:
+1. Put **Anycubic PLA Silk** (`@Anycubic Kobra X 0.4 nozzle`) in all four filament slots.
+2. Set each slot's **colour** by clicking its colour swatch in the filament list. That's stored per slot, not in the preset, so one preset covers every colour.
+3. Leave the preset's own values:
 
-   | Setting | Value | Why |
-   |---|---|---|
-   | Filament colour | The spool's colour | Correct preview and flush calculation |
-   | Nozzle temperature | 220–225 °C | Silk shines more evenly a little hotter. Start at 220, try 225 |
-   | First layer nozzle | 230 °C | Stock value, keep it |
-   | Bed, textured PEI plate (first layer and other layers) | 65 °C | Stock value, keep it |
-   | Fan min / max / overhang | 80 / 100 / 100 % | Stock value, keep it. The dome top needs the cooling |
+   | Setting | Value |
+   |---|---|
+   | Nozzle temperature | The preset's value, inside Anycubic's recommended 190–220 °C range. Don't go above 220 °C |
+   | Bed, textured PEI plate | The preset's value |
+   | Fan | The preset's values. The dome top needs the cooling |
 
-4. **Save as** a clear name, for example `Silk Red - Anycubic`.
+4. After calibrating in [step 4](#step-4-calibrate-each-spool-once-per-spool), save the result as your own preset, e.g. `Anycubic PLA Silk - Bauble`, and use that in all four slots.
 
-If the Kobra X is connected over LAN, the slicer may offer to **sync filaments from the printer**. That fills slot colours and types from the ACE; then pick your saved presets per slot.
+**One preset per colour** is only needed if calibration gives clearly different results for one colour, e.g. a flow ratio more than about 0.02 apart. In that case save that colour separately, e.g. `Anycubic PLA Silk Gold - Bauble`.
+
+If the Kobra X is connected over LAN, the slicer may offer to **sync filaments from the printer**. That fills slot colours and types from the ACE.
 
 ## Step 4: Calibrate each spool (once per spool)
 
@@ -205,7 +205,7 @@ The slicer remembers your last selection for new projects. Finish with:
 - Printer: **Anycubic Kobra X 0.4 nozzle**
 - Plate type: **Textured PEI Plate** (dropdown next to the printer selection). It decides which bed temperature the filament presets use.
 - Process: **Bauble Silk Smooth 0.12mm @AC KX**
-- Filament slots 1–4: your saved silk presets, in ACE order
+- Filament slots 1–4: your calibrated silk preset, colours matching the ACE slots
 
 ## Saving and backing up
 
@@ -280,11 +280,11 @@ Colour swaps happen once per layer, however many parts are on the plate, so prin
 | All parts come in as filament 1 | Your slicer build ignored the embedded assignment. Set each part to the number its name starts with (`F2 - …` → filament 2). |
 | Slicer asks to load as a single object | Answer **Yes**. Each half is one object with several parts. |
 | Prime tower overlaps a part | Drag the tower into the empty back-left area, or download the parts separately. |
-| Halves lift at the rim edge | Clean the plate with isopropyl alcohol or soap and water; finger grease is the usual cause. If it persists, set the first layer nozzle to 235 °C. |
+| Halves lift at the rim edge | Clean the plate with isopropyl alcohol or soap and water; finger grease is the usual cause. If it persists, raise the first-layer bed temperature by 5 °C. |
 | Parts stuck after cooling | Flex the plate. If they still won't release, the first layer is squished too hard: check the Z offset. |
 | Seam between halves shows a fine gap | Expected. Rims printed on textured PEI carry the plate texture, about 0.1 mm, and the outer chamfer turns it into a neat groove line. |
 | Pale lettering looks pink or tinted | Open **Flushing volumes** (next to the filament list) and raise the value for that colour change, or raise the multiplier to 1.2. |
-| Matte streaks, dull patches | Too fast or too cold for that spool. Try 225 °C and check its flow calibration. |
+| Matte streaks, dull patches | Usually flow. Re-run the flow calibration for that colour. If it persists, raise the nozzle temperature in 5 °C steps, staying at or below 220 °C. |
 | Stringing inside the threads | Dry the spool. Pick strings out with a craft knife before the first close. |
 | Thread too tight / too loose | Bauble Maker → *Thread fit* → Snug / Loose. Re-run the alignment test after changing it. |
 | Lettering doesn't line up when closed | Run or re-run the alignment test ([step 6](#step-6-run-the-alignment-test)). |
