@@ -38,7 +38,20 @@ Several settings below are hidden in the default view.
 1. Download **`Bauble Silk Smooth 0.12mm @AC KX.json`** from Bauble Maker's *Slicing* box, or from [`profiles/`](profiles/) in this repo.
 2. Select printer **Anycubic Kobra X 0.4 nozzle**.
 3. **File → Import → Import Configs…** and pick the file. It should report **1 config imported**.
-4. Select **Bauble Silk Smooth 0.12mm @AC KX** in the Process dropdown and check *Quality → Layer height* reads **0.12**. Skip to [step 3](#step-3-create-a-filament-preset-per-spool).
+4. Select **Bauble Silk Smooth 0.12mm @AC KX** in the Process dropdown and spot-check these (turn on the Advanced / Expert view first). If they match, the import took and you can skip to [step 3](#step-3-create-a-filament-preset-per-spool).
+
+   | Tab | Setting | Should read |
+   |---|---|---|
+   | Quality | Layer height | 0.12 mm |
+   | Quality | Seam position / Scarf joint seam | Back / Contour and hole |
+   | Quality | Walls printing order | Inner/Outer |
+   | Strength | Wall loops | 6 |
+   | Speed | Outer wall / Outer wall acceleration | 40 mm/s / 1000 mm/s² |
+   | Support | Enable support | Off |
+   | Multimaterial | Prime tower: Enable / Prime volume | On / 45 mm³ |
+   | Others | Brim type | No-brim |
+
+   Any value that differs: set it per the tables below and click **save**.
 
 The file is in the same format as a preset exported from Anycubic Slicer Next 1.3: it builds on the built-in **0.12mm High Quality @Anycubic Kobra X 0.4 nozzle** and stores only the changes in 2.2–2.7 below.
 
@@ -193,6 +206,25 @@ The slicer remembers your last selection for new projects. Finish with:
 - Plate type: **Textured PEI Plate** (dropdown next to the printer selection). It decides which bed temperature the filament presets use.
 - Process: **Bauble Silk Smooth 0.12mm @AC KX**
 - Filament slots 1–4: your saved silk presets, in ACE order
+
+## Saving and backing up
+
+| What | How it's saved |
+|---|---|
+| Process preset | Saved as soon as the import succeeds, or when you click **save** (option B). Shows under *User presets* |
+| Filament presets | Saved when you click **Save as** in step 3 |
+| Calibration results | Saved into the filament preset when you accept them; click **save** on the filament preset afterwards if it shows as modified |
+| Plate type, selected printer / process / filaments | Remembered automatically for the next project |
+| Flushing volumes, prime tower position | Per project only. The defaults work for these baubles |
+
+**Modified marker:** a preset name with an asterisk or *(modified)* has unsaved changes. Click the **save** icon next to it, or the change is lost when you switch presets.
+
+**Backup:** user presets are plain files. Copy the folder below somewhere safe after setup, and again after calibrating a new spool. To restore, copy it back with the slicer closed.
+
+- Windows: `%APPDATA%\AnycubicSlicerNext\user\`
+- macOS: `~/Library/Application Support/AnycubicSlicerNext/user/`
+
+If you're signed in to an Anycubic account in the slicer, user presets may also sync to it.
 
 ## Step 6: Run the alignment test
 
