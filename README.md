@@ -7,6 +7,7 @@ Browser app that generates printable, screw-together hollow Christmas baubles wi
 - Set the diameter (50–115 mm). Wall, thread, coupler, cap and loop are sized automatically.
 - Two halves with internal threads, joined by a hidden threaded coupler ring. Both halves print rim-down, no supports.
 - Lettering in 14 fonts (8 with Cyrillic), each placed anywhere on either half.
+- Lettering lines up across the seam when closed: the top thread is pre-rotated to cancel the tightening overshoot, and a one-time alignment test print (two rims + coupler with a degree scale) lets you dial it in for your printer and spool.
 - 4 filament slots. Every coloured piece is a separate part named `F1`–`F4` in the 3MF.
 - Tuned for silk PLA on an Anycubic Kobra X (260 mm bed, 0.4 nozzle); the plate layout leaves the back-right corner free for the prime tower.
 

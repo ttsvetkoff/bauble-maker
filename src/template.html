@@ -91,6 +91,9 @@ textarea:focus-visible,button:focus-visible,input:focus-visible{outline:2px soli
 details{margin-top:8px}summary{cursor:pointer;font-weight:500;padding:6px 0}
 details li{margin:4px 0}
 .auto{width:100%;border-collapse:collapse;margin-top:8px;font-size:13px}.auto th{text-align:left;font-weight:500;color:var(--mute);padding:4px 8px 4px 0;white-space:nowrap;vertical-align:top}.auto td{padding:4px 0;text-align:right}.auto tr+tr{border-top:1px solid var(--line)}
+.steps{margin:6px 0 10px;padding-left:20px;font-size:14px}.steps li{margin:3px 0}
+.wide{width:100%;margin-bottom:6px}
+.calin{display:inline-flex;align-items:center;gap:6px}.calin input{width:84px;min-height:38px;border:1px solid var(--line);border-radius:10px;padding:6px 8px;background:var(--field);font-size:16px;text-align:right}
 .kxl{margin:0 0 4px;font-size:14px}.kxl b{font-weight:600}
 .err{background:light-dark(#fff1f3,#2a1418);border:1px solid var(--red);border-radius:12px;padding:10px 12px;font-size:14px;margin-bottom:10px}
 </style>
@@ -100,6 +103,19 @@ details li{margin:4px 0}
 
   <h2><span>Bauble</span><span style="font-weight:400">the rest sizes itself</span></h2>
   <div class="card" id="baubleCard"></div>
+
+  <h2>Text alignment</h2>
+  <div class="card" id="alignCard">
+    <p class="kxl">When you tighten a screw thread it turns a little past its designed angle. The app already turns the top thread back by <b id="ovr">…</b> at this size so the lettering lines up. To dial it in exactly for your printer and spool, do this once:</p>
+    <ol class="steps">
+      <li>Print the alignment test: both threaded rims and a coupler, with a degree scale on the bottom rim.</li>
+      <li>Screw the coupler into the bottom rim, then screw the top rim on hand-tight, as you would a real bauble.</li>
+      <li>Read the number the top arrow points at and enter it here.</li>
+    </ol>
+    <button class="ghost wide" id="dlCal">Download alignment test</button>
+    <div class="asg"><label for="calRead">Arrow points at</label><span class="calin"><input type="number" id="calRead" min="-180" max="180" step="5" placeholder="0" inputmode="numeric"><span>°</span><button class="ghost" id="calApply">Apply</button></span></div>
+    <p class="status" id="calState"></p>
+  </div>
 
   <h2>Filaments</h2>
   <div class="card">
@@ -202,7 +218,7 @@ let S;
 try { S = JSON.parse(localStorage.getItem('bauble-maker-v4')); } catch (e) {}
 if (!S) { try { const old = JSON.parse(localStorage.getItem('bauble-maker-v3') || localStorage.getItem('bauble-maker-v2') || localStorage.getItem('bauble-maker-v1')); if (old && Array.isArray(old.texts)) S = { P: old.P ? { D: old.P.D, hanger: old.P.hanger, slots: old.P.slots } : {}, texts: old.texts, fil: old.fil }; } catch (e) {} }
 if (!S || !S.P || !Array.isArray(S.texts)) S = structuredClone(DEF);
-S.P = { D: Math.min(115, Math.max(50, +S.P.D || 80)), hanger: S.P.hanger !== false, fit: G.FIT[S.P.fit] ? S.P.fit : 'standard', slots: Object.assign({}, DEF.P.slots, S.P.slots) };
+S.P = { D: Math.min(115, Math.max(50, +S.P.D || 80)), hanger: S.P.hanger !== false, fit: G.FIT[S.P.fit] ? S.P.fit : 'standard', slots: Object.assign({}, DEF.P.slots, S.P.slots), alignMM: isFinite(+S.P.alignMM) ? +S.P.alignMM : 0 };
 const AP = () => G.auto(S.P);
 if (!Array.isArray(S.fil) || S.fil.length !== 4) S.fil = DEF.fil.slice();
 S.texts.forEach(t => { if (!(t.slot >= 1 && t.slot <= 4)) t.slot = 2; });
@@ -233,6 +249,20 @@ function renderAuto(P, d) {
   if (P.hanger) rows.push(['Cap', `Ø${P.capR * 2} × ${P.capH} mm, loop ${P.loopTube} mm thick`]);
   $('#autoTbl').innerHTML = rows.map(r => `<tr><th>${r[0]}</th><td>${r[1]}</td></tr>`).join('');
 }
+function renderAlign(P, d) {
+  $('#ovr').textContent = `${G.overshootDeg(d).toFixed(0)}°`;
+  const deg = P.alignMM / d.p * 360;
+  $('#calState').innerHTML = P.alignMM ? `Your correction: ${P.alignMM > 0 ? '+' : ''}${P.alignMM.toFixed(2)} mm of thread (${deg > 0 ? '+' : ''}${deg.toFixed(0)}° at this size). <button class="ghost" id="calReset">Reset</button>` : 'No correction yet. Using the automatic estimate only.';
+}
+$('#calApply').addEventListener('click', () => {
+  const r = parseFloat($('#calRead').value);
+  if (!isFinite(r) || Math.abs(r) > 180) { $('#calState').textContent = 'Enter the number between -180 and 180 that the arrow points at.'; return; }
+  const p = AP().pitch;
+  S.P.alignMM = Math.round((S.P.alignMM - r / 360 * p) * 1000) / 1000;
+  $('#calRead').value = ''; schedule();
+});
+$('#alignCard').addEventListener('click', (e) => { if (e.target.id === 'calReset') { S.P.alignMM = 0; schedule(); } });
+$('#dlCal').addEventListener('click', () => exportPart('all', 'cal'));
 let lastD = S.P.D;
 $('#baubleCard').addEventListener('input', (e) => {
   if (e.target.id !== 'p-D') return;
@@ -379,7 +409,7 @@ function rebuild() {
   document.querySelectorAll('[data-part]').forEach(b => b.disabled = !!errs.length);
   const d = result.d;
   const height = 2 * d.R + (P.hanger ? P.capH + 2 * (P.loopMaj + P.loopTube) - 1.6 : 0);
-  if (!errs.length) renderAuto(P, d);
+  if (!errs.length) { renderAuto(P, d); renderAlign(P, d); }
   $('#chips').innerHTML = errs.length ? '' :
     `<span>Ø <b>${S.P.D} mm</b></span><span>Opening <b>${(2 * d.rb).toFixed(0)} mm</b></span><span>Coupler <b>${d.Hc.toFixed(1)} mm</b> tall</span><span>Overall height <b>${height.toFixed(0)} mm</b></span>`;
   if (!errs.length) {
@@ -401,20 +431,23 @@ function rebuild() {
 // ---------- download ----------
 let dlCap = null;
 if (window.claude && window.claude.use) window.claude.use('downloads').then(x => { dlCap = x; }).catch(() => {});
-const status = (s) => { $('#status').textContent = s; };
+let lastKind = '';
+const status = (s) => { $('#status').textContent = s; if (lastKind === 'cal') $('#calState').textContent = s; };
 function baseName() {
   const first = (S.texts.find(t => t.text && t.text.trim()) || { text: '' }).text.split('\n')[0];
   const n = first.normalize('NFC').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 30);
   return 'bauble' + (n ? '-' + n : '');
 }
-async function exportPart(which) {
+async function exportPart(which, kind) {
+  const cal = kind === 'cal'; lastKind = kind || '';
   status('Building print-quality mesh…');
+  if (cal) $('#calState').textContent = 'Building the alignment test…';
   await new Promise(r => setTimeout(r, 30));
-  const res = G.build(AP(), S.texts, S.texts.map(t => fontSet(t.font)), 'export');
+  const res = cal ? G.calibration(AP(), fontSet('rubik'), 'export') : G.build(AP(), S.texts, S.texts.map(t => fontSet(t.font)), 'export');
   if (res.errors.length) { status(res.errors[0]); return; }
   const title = esc(S.texts.map(t => t.text).join(' / ').slice(0, 80) || 'Bauble');
   const bytes = G.to3MF(G.printGroups(res, which), S.fil, title);
-  const name = baseName() + '-KobraX' + (which === 'all' ? '' : '-' + which) + '.3mf';
+  const name = cal ? `bauble-alignment-test-${S.P.D}mm-${S.P.fit}-KobraX.3mf` : baseName() + '-KobraX' + (which === 'all' ? '' : '-' + which) + '.3mf';
   const mb = (bytes.length / 1048576).toFixed(1);
   if (dlCap) {
     try {

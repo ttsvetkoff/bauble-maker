@@ -19,7 +19,7 @@
       hanger: S.hanger !== false,
       capR: clamp(snap(D * 0.075, 0.5), 4.5, 8), capH: clamp(snap(D * 0.05, 0.5), 3, 6),
       loopTube: D <= 60 ? 1.6 : D <= 95 ? 1.8 : 2.0, loopMaj: D <= 60 ? 4.2 : D <= 95 ? 4.6 : 5.4,
-      slots: S.slots
+      slots: S.slots, alignMM: +S.alignMM || 0
     };
   }
 
@@ -119,12 +119,23 @@
 
   function steps(a, b, maxStep) { const n = Math.max(1, Math.ceil(Math.abs(b - a) / maxStep)); const out = []; for (let i = 0; i <= n; i++) out.push(a + (b - a) * i / n); return out; }
 
+  // Tightening takes up the thread play (about one clearance per joint along the axis), so the
+  // top half ends up turned past nominal. Rotate its thread back by that much, plus the
+  // user's measured correction, so the lettering on both halves lines up when hand-tight.
+  function topPhase(P, d) {
+    const overshoot = 2 * d.c / d.p * TAU;
+    const corr = (P.alignMM || 0) / d.p * TAU;
+    return -(overshoot + corr);
+  }
+  const overshootDeg = (d) => 2 * d.c / d.p * 360;
+
   // ---------- half shell (sign = +1 top, -1 bottom) ----------
   function half(P, d, sign, opts) {
     const { R, Ri, L, h, c, p, rFmax, rRoot, rLip, zl } = d;
     const dz = opts.dz, dA = opts.dA;
     const rows = [];
-    const fem = (z) => (th) => rRoot + c + h * prof(z / p - th / TAU, p, h);
+    const ph = sign > 0 ? topPhase(P, d) : 0;
+    const fem = (z) => (th) => rRoot + c + h * prof(z / p - (th - ph) / TAU, p, h);
     // outer sphere from equator to the pole (cap / tip are separate parts)
     const ch = 0.45; // small 45° chamfer on the outer rim: hides first-layer squish, gives a neat seam
     rows.push({ r: R - ch, z: 0 });
@@ -141,6 +152,45 @@
     // rim closes back to (R,0) = first row
     const m = revolve(rows.map(r => ({ r: r.r, z: sign * r.z })), opts.N);
     return m;
+  }
+
+  // short ring = just the threaded rim of a half, for the alignment test
+  function band(P, d, sign, opts) {
+    const { R, L, h, c, p, rFmax, rRoot, rLip, zl } = d;
+    const ph = sign > 0 ? topPhase(P, d) : 0;
+    const fem = (z) => (th) => rRoot + c + h * prof(z / p - (th - ph) / TAU, p, h);
+    const zc = zl + 1.2, ch = 0.45, rows = [{ r: R - ch, z: 0 }];
+    for (const f of steps(Math.asin(ch / R), Math.asin(zc / R), opts.dA)) rows.push({ r: R * Math.cos(f), z: R * Math.sin(f) });
+    rows.push({ r: rLip, z: zc }, { r: rLip, z: zl }, { r: rFmax, z: L + 0.3 });
+    for (const z of steps(L, 0, opts.dz)) { const f = fem(sign * z), lead = rFmax + 0.45 - z; rows.push({ r: z < 0.45 ? (th) => Math.max(f(th), lead) : f, z }); }
+    return revolve(rows.map(r => ({ r: r.r, z: sign * r.z })), opts.N);
+  }
+
+  function calibration(P, rubik, quality) {
+    const d = derive(P);
+    if (d.errors.length) return { d, errors: d.errors };
+    const opts = quality === 'export' ? { N: 200, dz: 0.08, dA: 1.5 * Math.PI / 180 } : { N: 112, dz: 0.16, dA: 3 * Math.PI / 180 };
+    const sl = Object.assign({ topShell: 1, botShell: 1, coupler: 3 }, P.slots || {});
+    const zc = d.zl + 1.2, latMax = Math.asin(zc / d.R) * 180 / Math.PI;
+    const tickLat = latMax * 0.38, numLat = latMax * 0.78, tsz = Math.min(5, zc * 0.4), nsz = Math.min(3.6, zc * 0.28);
+    const marks = [];
+    for (let a = -170; a <= 180; a += 10) {
+      marks.push({ text: '|', size: a % 30 === 0 ? tsz : tsz * 0.6, half: 'bottom', lat: tickLat, angle: a, depth: 0.8, bold: 0.15, spacing: 0 });
+      if (a % 30 === 0) marks.push({ text: String(a > 0 ? '+' + a : a), size: nsz, half: 'bottom', lat: numLat, angle: a, depth: 0.8, bold: 0.12, spacing: 0 });
+    }
+    const pointer = [{ text: '|', size: tsz * 1.3, half: 'top', lat: latMax * 0.45, angle: 0, depth: 1, bold: 0.25, spacing: 0 },
+      { text: 'v', size: nsz * 1.2, half: 'top', lat: latMax * 0.82, angle: 0, depth: 1, bold: 0.25, spacing: 0 }];
+    const mesh = (list) => merge(list.map(t => textMesh(t, rubik, P, d).mesh).filter(Boolean));
+    return {
+      d, errors: [], infos: [],
+      parts: [
+        { half: 'top', name: 'Top ring', mesh: band(P, d, 1, opts), slot: sl.topShell },
+        { half: 'top', name: 'Pointer', mesh: mesh(pointer), slot: 2 },
+        { half: 'bottom', name: 'Bottom ring', mesh: band(P, d, -1, opts), slot: sl.botShell },
+        { half: 'bottom', name: 'Degree scale', mesh: mesh(marks), slot: 2 },
+        { half: 'coupler', name: 'Coupler', mesh: coupler(P, d, opts), slot: sl.coupler }
+      ]
+    };
   }
 
   // cap (top) or pointed tip (bottom), sunk into the wall so it fuses with the shell
@@ -428,5 +478,5 @@
     return { swaps, layers, total: Math.ceil(top / layer) };
   }
 
-  root.BaubleGeom = { auto, FIT, plateFit, swapEstimate, derive, build, to3MF, printGroups, transform, bounds, signedVolume, merge, layoutText };
+  root.BaubleGeom = { auto, FIT, calibration, overshootDeg, plateFit, swapEstimate, derive, build, to3MF, printGroups, transform, bounds, signedVolume, merge, layoutText };
 })(typeof window !== 'undefined' ? window : globalThis);
