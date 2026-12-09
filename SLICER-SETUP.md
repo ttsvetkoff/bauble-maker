@@ -203,6 +203,26 @@ The correction is stored in your browser in mm of thread, so it holds across siz
 5. **Print.** Halves print rim-down, the coupler standing up. No supports, no brim.
 6. **Remove** once the bed is below about 35 °C: flex the plate and the halves pop off. Don't pry at the rims; they're the mating faces.
 
+## Printing a batch
+
+Colour swaps happen once per layer, however many parts are on the plate, so printing several baubles together shares them.
+
+1. In Bauble Maker, set up the first design and click **Add this design to the batch** (in the *Batch* box).
+2. Change the text (and colours or size if you like) and click **Add as new design**. Repeat for each bauble. **Load** brings a saved design back to edit, then **Update**.
+3. Check the plate plan: each plate shows its layout, the empty prime-tower corner and its swap estimate.
+4. **Download batch**. Unzip it: one 3MF per plate, plus `plates.txt` listing what's on each.
+5. Open each plate file in the slicer and slice as usual. Filaments are pre-assigned and parts are already arranged.
+
+**Getting the most out of it**
+
+| Tip | Why |
+|---|---|
+| Keep each colour in the same filament slot across every design | All designs then share the same four slots, so any mix can go on one plate |
+| Use the same *From seam* and similar *Letter size* for the lettering | The lettering on every half sits in the same layers, so its swaps are shared |
+| Fewer different colours per plate | Every extra colour in a layer costs a swap on that layer. Bauble Maker groups halves with matching colours onto the same plates |
+| Print the couplers plate first | No swaps at all, and it confirms the thread fit before the long prints |
+| Prove one full bauble before batching | A problem mid-print hits every half on the plate |
+
 ---
 
 ## Troubleshooting
@@ -223,6 +243,7 @@ The correction is stored in your browser in mm of thread, so it holds across siz
 | Thread too tight / too loose | Bauble Maker → *Thread fit* → Snug / Loose. Re-run the alignment test after changing it. |
 | Lettering doesn't line up when closed | Run or re-run the alignment test ([step 6](#step-6-run-the-alignment-test)). |
 | Seam line through lettering | Bauble Maker warns when text faces the seam side. Rotate it with *Around*. |
+| Batch plate has many more swaps than the others | It mixes colour schemes. Make more designs use the same colours, or accept it. Splitting it means an extra plate. |
 
 ## Finishing
 

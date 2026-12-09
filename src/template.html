@@ -96,6 +96,18 @@ details li{margin:4px 0}
 .calin{display:inline-flex;align-items:center;gap:6px}.calin input{width:84px;min-height:38px;border:1px solid var(--line);border-radius:10px;padding:6px 8px;background:var(--field);font-size:16px;text-align:right}
 .info{border-left:4px solid var(--gold)}.info p{margin:0 0 10px;font-size:14px}
 .ibtns{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}.ibtns a{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
+.blist{list-style:none;margin:0 0 8px;padding:0}
+.blist li{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--line);font-size:14px}
+.blist li.on{background:light-dark(#fff8e6,#2a2410);margin:0 -14px;padding-inline:14px}
+.blist .dot{width:14px;height:14px;border-radius:50%;flex:none;border:1px solid var(--line)}
+.blist .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.blist .sz{color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums}
+.blist button{min-height:34px;padding:4px 10px}
+.plates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0 10px}
+.plate{border:1px solid var(--line);border-radius:10px;padding:6px 8px 8px;font-size:12.5px}
+.plate b{font-weight:600}
+.plate svg{display:block;width:100%;height:auto;margin-top:4px;background:var(--field);border-radius:6px}
+.btot{font-size:14px;margin:0 0 8px}
 .kxl{margin:0 0 4px;font-size:14px}.kxl b{font-weight:600}
 .err{background:light-dark(#fff1f3,#2a1418);border:1px solid var(--red);border-radius:12px;padding:10px 12px;font-size:14px;margin-bottom:10px}
 </style>
@@ -146,6 +158,16 @@ details li{margin:4px 0}
       <summary>How to close it</summary>
       <p>Screw the coupler into the bottom half until it stops, put the gift in, then screw the top half on until the rims meet. Test-print the coupler and one half first. If the fit is tight, raise the clearance by 0.05 mm at a time.</p>
     </details>
+  </div>
+
+  <h2><span>Batch</span><span id="bCount" style="font-weight:400"></span></h2>
+  <div class="card" id="batchCard">
+    <p class="kxl">Save each personalised design here, then download ready-arranged plates: all couplers together, top halves together, bottom halves together. Halves with the same colours share plates, so they share filament swaps.</p>
+    <div class="ibtns" id="bBtns"></div>
+    <ul class="blist" id="bList"></ul>
+    <div id="bPlan"></div>
+    <button class="big" id="bExport" hidden>Download batch</button>
+    <p class="status" id="bStatus" role="status"></p>
   </div>
 </aside>
 </main>
@@ -269,7 +291,7 @@ function renderFil() {
 }
 $('#swatches').addEventListener('input', (e) => {
   const i = e.target.dataset.fi; if (i == null) return;
-  S.fil[i] = e.target.value; mats[i].color.set(e.target.value); persist();
+  S.fil[i] = e.target.value; mats[i].color.set(e.target.value); persist(); if (S.batch && S.batch.length) renderBatch();
   document.querySelectorAll(`[data-slot="${+i + 1}"]`).forEach(b => { b.style.background = S.fil[i]; b.style.color = lum(S.fil[i]) > 0.55 ? '#111' : '#fff'; });
 });
 $('#assign').addEventListener('click', (e) => {
@@ -448,7 +470,127 @@ async function exportPart(which, kind) {
 $('#dlAll').addEventListener('click', () => exportPart('all'));
 document.querySelectorAll('[data-part]').forEach(b => b.addEventListener('click', () => exportPart(b.dataset.part)));
 
-renderBauble(); renderFil(); renderTexts(); resize(); rebuild(); draw(true);
+// ---------- batch ----------
+if (!Array.isArray(S.batch)) S.batch = [];
+let editingId = null;
+const KINDS = [['coupler', 'Couplers'], ['top', 'Top halves'], ['bottom', 'Bottom halves']];
+const designName = (texts) => ((texts.find(t => t.text && t.text.trim()) || { text: '' }).text.split('\n')[0].trim() || 'Untitled').slice(0, 40);
+const designP = (dz) => G.auto(Object.assign({}, dz.P, { alignMM: S.P.alignMM }));
+const spanCache = new Map();
+function designSpans(dz) {
+  const key = JSON.stringify([dz.P, dz.texts]);
+  if (spanCache.has(key)) return spanCache.get(key);
+  const P = designP(dz), out = {};
+  for (const [k] of KINDS) {
+    const res = G.build(P, dz.texts, dz.texts.map(t => fontSet(t.font)), 'draft', k);
+    out[k] = res.errors.length ? [] : G.spansOf(res, k);
+  }
+  spanCache.set(key, out); return out;
+}
+function sigOf(dz, k) {
+  const sl = Object.assign({}, DEF.P.slots, dz.P.slots);
+  if (k === 'coupler') return String(sl.coupler);
+  const used = new Set([k === 'top' ? sl.topShell : sl.botShell]);
+  if (k === 'top' && dz.P.hanger !== false) used.add(sl.cap);
+  for (const t of dz.texts) if (t.text && t.text.trim() && (t.half === 'bottom' ? 'bottom' : 'top') === k) used.add(t.slot || 2);
+  return [...used].sort().join('');
+}
+function planBatch() {
+  const plates = [];
+  for (const [k, label] of KINDS) {
+    const items = S.batch.map(dz => { const d = G.derive(designP(dz)); return { key: dz.id, r: k === 'coupler' ? d.rRoot + d.h : d.R, sort: sigOf(dz, k) }; });
+    if (!items.length) continue;
+    for (const pl of G.packPlates(items)) {
+      const spans = [];
+      for (const it of pl) for (const s of designSpans(S.batch.find(x => x.id === it.key))[k]) spans.push(s);
+      plates.push({ kind: k, label, items: pl, swaps: G.swapsFor(spans, 0.12).swaps });
+    }
+  }
+  return plates;
+}
+function plateSVG(pl) {
+  const fill = (it) => { const dz = S.batch.find(x => x.id === it.key), sl = Object.assign({}, DEF.P.slots, dz.P.slots); return S.fil[(pl.kind === 'coupler' ? sl.coupler : pl.kind === 'top' ? sl.topShell : sl.botShell) - 1]; };
+  const circles = pl.items.map(it => {
+    const dz = S.batch.find(x => x.id === it.key), y = 260 - it.y;
+    return `<circle cx="${it.x}" cy="${y}" r="${it.r}" fill="${esc(fill(it))}" stroke="rgba(0,0,0,.35)" stroke-width="1.5"/><text x="${it.x}" y="${y + 5}" text-anchor="middle" font-size="15" font-family="Outfit,sans-serif" fill="${lum(fill(it)) > 0.55 ? '#111' : '#fff'}">${esc(dz.name.slice(0, 9))}</text>`;
+  }).join('');
+  return `<svg viewBox="0 0 260 260" role="img" aria-label="${esc(pl.label)} plate layout"><rect x="1" y="1" width="74" height="74" fill="none" stroke="currentColor" stroke-opacity=".35" stroke-dasharray="5 4"/><text x="38" y="42" text-anchor="middle" font-size="11" fill="currentColor" fill-opacity=".55" font-family="Outfit,sans-serif">tower</text>${circles}</svg>`;
+}
+function renderBatch() {
+  const n = S.batch.length, ed = S.batch.find(x => x.id === editingId);
+  $('#bCount').textContent = n ? `${n} design${n > 1 ? 's' : ''}` : '';
+  $('#bBtns').innerHTML = ed
+    ? `<button class="ghost" id="bUpdate">Update “${esc(ed.name)}”</button><button class="ghost" id="bAddNew">Add as new design</button>`
+    : `<button class="ghost" id="bAddNew">Add this design to the batch</button>`;
+  $('#bList').innerHTML = S.batch.map(dz => {
+    const sl = Object.assign({}, DEF.P.slots, dz.P.slots);
+    return `<li data-id="${esc(dz.id)}" class="${dz.id === editingId ? 'on' : ''}"><span class="dot" style="background:${esc(S.fil[sl.topShell - 1])}"></span><span class="nm">${esc(dz.name)}</span><span class="sz">Ø${dz.P.D}</span><button class="ghost" data-load>Load</button><button class="ghost" data-del aria-label="Remove ${esc(dz.name)}">✕</button></li>`;
+  }).join('');
+  const ex = $('#bExport');
+  if (!n) { $('#bPlan').innerHTML = '<p class="status">No designs yet. Set up a bauble above, then add it here.</p>'; ex.hidden = true; return; }
+  let plates;
+  try { plates = planBatch(); } catch (e) { $('#bPlan').innerHTML = `<div class="err">${esc(e.message)}</div>`; ex.hidden = true; return; }
+  const total = plates.reduce((a, p) => a + p.swaps, 0);
+  let solo = 0;
+  for (const dz of S.batch) { const sp = designSpans(dz); solo += G.swapsFor([...sp.coupler, ...sp.top, ...sp.bottom], 0.12).swaps; }
+  $('#bPlan').innerHTML = `<p class="btot"><b>${plates.length} plate${plates.length > 1 ? 's' : ''}</b>, about <b>${total} filament swaps</b> in total${n > 1 ? ` (about ${solo} printing one bauble at a time)` : ''}.</p>
+    <div class="plates">${plates.map((p, i) => `<div class="plate"><b>Plate ${i + 1}</b> · ${p.label}<br>${p.items.length} part${p.items.length > 1 ? 's' : ''} · ${p.swaps ? `~${p.swaps} swaps` : 'no swaps'}${plateSVG(p)}</div>`).join('')}</div>`;
+  ex.hidden = false; ex.textContent = `Download batch · ${plates.length} plate files (.zip)`;
+}
+function snapshot() { return { P: { D: S.P.D, hanger: S.P.hanger, fit: S.P.fit, slots: Object.assign({}, S.P.slots) }, texts: structuredClone(S.texts), name: designName(S.texts) }; }
+$('#batchCard').addEventListener('click', async (e) => {
+  const li = e.target.closest('li[data-id]');
+  if (e.target.id === 'bAddNew') { S.batch.push(Object.assign({ id: 'd' + Date.now().toString(36) }, snapshot())); editingId = S.batch[S.batch.length - 1].id; persist(); renderBatch(); $('#bStatus').textContent = 'Added. Change the text and add the next one.'; return; }
+  if (e.target.id === 'bUpdate') { const i = S.batch.findIndex(x => x.id === editingId); if (i >= 0) S.batch[i] = Object.assign({ id: editingId }, snapshot()); persist(); renderBatch(); $('#bStatus').textContent = 'Updated.'; return; }
+  if (li && e.target.closest('[data-load]')) {
+    const dz = S.batch.find(x => x.id === li.dataset.id); if (!dz) return;
+    S.P.D = dz.P.D; S.P.hanger = dz.P.hanger; S.P.fit = dz.P.fit; S.P.slots = Object.assign({}, DEF.P.slots, dz.P.slots);
+    S.texts = structuredClone(dz.texts); lastD = S.P.D; editingId = dz.id;
+    renderBauble(); renderFil(); renderTexts(); schedule(); renderBatch();
+    $('#bStatus').textContent = `Loaded “${dz.name}”. Edit it, then Update.`; window.scrollTo({ top: 0, behavior: 'smooth' }); return;
+  }
+  if (li && e.target.closest('[data-del]')) { S.batch = S.batch.filter(x => x.id !== li.dataset.id); if (editingId === li.dataset.id) editingId = null; persist(); renderBatch(); return; }
+  if (e.target.id === 'bExport') exportBatch();
+});
+async function exportBatch() {
+  const btn = $('#bExport'), st = $('#bStatus');
+  let plates; try { plates = planBatch(); } catch (e) { st.textContent = e.message; return; }
+  btn.disabled = true;
+  const files = {}, notes = [`Bauble Maker batch: ${S.batch.length} designs, ${plates.length} plates`, 'Filaments: ' + S.fil.map((c, i) => `F${i + 1} ${c}`).join(', '), ''];
+  try {
+    for (let i = 0; i < plates.length; i++) {
+      const pl = plates[i], groups = [];
+      for (let j = 0; j < pl.items.length; j++) {
+        st.textContent = `Building plate ${i + 1} of ${plates.length} (${pl.label.toLowerCase()}), part ${j + 1} of ${pl.items.length}…`;
+        await new Promise(r => setTimeout(r, 20));
+        const it = pl.items[j], dz = S.batch.find(x => x.id === it.key);
+        const res = G.build(designP(dz), dz.texts, dz.texts.map(t => fontSet(t.font)), 'export', pl.kind);
+        if (res.errors.length) throw new Error(`${dz.name}: ${res.errors[0]}`);
+        const g = G.printGroups(res, pl.kind)[0];
+        g.place = [it.x, it.y]; g.name = `${dz.name} - ${pl.kind === 'coupler' ? 'coupler' : pl.kind + ' half'}`;
+        groups.push(g);
+      }
+      const fname = `plate-${i + 1}-${pl.kind === 'coupler' ? 'couplers' : pl.kind + '-halves'}.3mf`;
+      files[fname] = G.to3MF(groups, S.fil, `Batch plate ${i + 1}`);
+      notes.push(`${fname}: ${pl.items.map(it => S.batch.find(x => x.id === it.key).name).join(', ')} (~${pl.swaps} swaps at 0.12 mm)`);
+    }
+    files['plates.txt'] = fflate.strToU8(notes.join('\n') + '\n');
+    const zip = fflate.zipSync(files, { level: 0 });
+    const name = `bauble-batch-${S.batch.length}-designs.zip`, mb = (zip.length / 1048576).toFixed(1);
+    if (dlCap) {
+      try { await dlCap.save({ filename: name, data: zip }); st.textContent = `Saved ${name} (${mb} MB). Unzip it and open each plate file in the slicer.`; }
+      catch (e) { st.textContent = e && e.code === 'declined' ? 'Download cancelled.' : 'Download isn’t available here.'; }
+    } else {
+      const url = URL.createObjectURL(new Blob([zip], { type: 'application/zip' }));
+      const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 8000);
+      st.textContent = `Saved ${name} (${mb} MB). Unzip it and open each plate file in the slicer.`;
+    }
+  } catch (e) { st.textContent = 'Batch failed: ' + (e && e.message || e); }
+  btn.disabled = false;
+}
+
+renderBauble(); renderFil(); renderTexts(); renderBatch(); resize(); rebuild(); draw(true);
 $('#load').remove();
 }
 </script>

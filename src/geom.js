@@ -385,17 +385,18 @@
 
   // ---------- assemble everything ----------
   // parts: [{half:'top'|'bottom'|'coupler', name, mesh, slot}]
-  function build(P, texts, fontSets, quality) {
+  // only: undefined = everything, or 'top' | 'bottom' | 'coupler' to build just that piece
+  function build(P, texts, fontSets, quality, only) {
     const d = derive(P);
     if (d.errors.length) return { d, errors: d.errors };
-    const opts = quality === 'export' ? { N: 200, dz: 0.08, dA: 1.5 * Math.PI / 180 } : { N: 112, dz: 0.16, dA: 3 * Math.PI / 180 };
+    const opts = quality === 'export' ? { N: 200, dz: 0.08, dA: 1.5 * Math.PI / 180 } : quality === 'draft' ? { N: 48, dz: 0.5, dA: 8 * Math.PI / 180 } : { N: 112, dz: 0.16, dA: 3 * Math.PI / 180 };
     const sl = Object.assign({ topShell: 1, botShell: 1, cap: 3, coupler: 3 }, P.slots || {});
-    const parts = [
-      { half: 'top', name: 'Top shell', mesh: half(P, d, 1, opts), slot: sl.topShell },
-      { half: 'bottom', name: 'Bottom shell', mesh: half(P, d, -1, opts), slot: sl.botShell },
-      { half: 'coupler', name: 'Coupler', mesh: coupler(P, d, opts), slot: sl.coupler }
-    ];
-    if (P.hanger) {
+    const want = (h) => !only || only === h;
+    const parts = [];
+    if (want('top')) parts.push({ half: 'top', name: 'Top shell', mesh: half(P, d, 1, opts), slot: sl.topShell });
+    if (want('bottom')) parts.push({ half: 'bottom', name: 'Bottom shell', mesh: half(P, d, -1, opts), slot: sl.botShell });
+    if (want('coupler')) parts.push({ half: 'coupler', name: 'Coupler', mesh: coupler(P, d, opts), slot: sl.coupler });
+    if (P.hanger && want('top')) {
       const z0 = Math.sqrt(d.R * d.R - P.capR * P.capR) + P.capH;
       const tube = P.loopTube || 1.8, maj = P.loopMaj || 4.6;
       const loop = torus(0, 0, z0 - 1.6 + maj + tube, maj, tube, quality === 'export' ? 64 : 32, quality === 'export' ? 20 : 12);
@@ -403,7 +404,7 @@
     }
     const groups = {}, infos = [];
     texts.forEach((t, i) => {
-      if (!t.text || !t.text.trim()) { infos.push(null); return; }
+      if (!t.text || !t.text.trim() || !want(t.half === 'bottom' ? 'bottom' : 'top')) { infos.push(null); return; }
       const r = textMesh(t, fontSets[i] || [], P, d);
       infos.push(r.info);
       if (!r.mesh) return;
@@ -416,43 +417,60 @@
 
   // ---------- 3MF ----------
   function fmt(v) { return (Math.round(v * 10000) / 10000).toString(); }
-  function meshXML(id, name, m, pindex) {
-    const out = [`<object id="${id}" type="model" name="${name}" pid="1" pindex="${pindex}"><mesh><vertices>`];
-    const p = m.pos;
-    for (let i = 0; i < p.length; i += 3) out.push(`<vertex x="${fmt(p[i])}" y="${fmt(p[i + 1])}" z="${fmt(p[i + 2])}"/>`);
-    out.push('</vertices><triangles>');
-    const t = m.idx;
-    for (let i = 0; i < t.length; i += 3) out.push(`<triangle v1="${t[i]}" v2="${t[i + 1]}" v3="${t[i + 2]}"/>`);
-    out.push('</triangles></mesh></object>');
-    return out.join('');
+  const xattr = (v) => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  // yields the object XML in chunks so big plates never become one giant string
+  function* meshXML(id, name, m, pindex) {
+    yield `<object id="${id}" type="model" name="${xattr(name)}" pid="1" pindex="${pindex}"><mesh><vertices>`;
+    const p = m.pos, t = m.idx, CH = 30000;
+    for (let s0 = 0; s0 < p.length; s0 += CH * 3) {
+      const out = [];
+      for (let i = s0; i < Math.min(p.length, s0 + CH * 3); i += 3) out.push(`<vertex x="${fmt(p[i])}" y="${fmt(p[i + 1])}" z="${fmt(p[i + 2])}"/>`);
+      yield out.join('');
+    }
+    yield '</vertices><triangles>';
+    for (let s0 = 0; s0 < t.length; s0 += CH * 3) {
+      const out = [];
+      for (let i = s0; i < Math.min(t.length, s0 + CH * 3); i += 3) out.push(`<triangle v1="${t[i]}" v2="${t[i + 1]}" v3="${t[i + 2]}"/>`);
+      yield out.join('');
+    }
+    yield '</triangles></mesh></object>';
   }
   const flipX = (x, y, z) => [x, -y, -z];   // 180° about X, keeps handedness
 
   // groups: [{name, parts:[{name, mesh, slot}], place:[x,y]}] ; colors: 4 hex strings
   function to3MF(groups, colors, title) {
-    let id = 2; const objs = [], items = [], cfg = [];
-    const attr = (v) => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+    const F = root.fflate, chunks = [];
+    const zip = new F.Zip((err, dat) => { if (err) throw err; chunks.push(dat); });
+    const file = (name, str) => { const f = new F.ZipDeflate(name, { level: 6 }); zip.add(f); f.push(F.strToU8(str), true); };
+    file('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/><Default Extension="config" ContentType="text/xml"/></Types>');
+    file('_rels/.rels', '<?xml version="1.0" encoding="UTF-8"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>');
+    const model = new F.ZipDeflate('3D/3dmodel.model', { level: 6 }); zip.add(model);
+    const put = (str) => model.push(F.strToU8(str), false);
+    put(`<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"><metadata name="Title">${xattr(title)}</metadata><metadata name="Application">Bauble Maker</metadata><resources>`);
+    put(`<basematerials id="1">${colors.map((c, i) => `<base name="Filament ${i + 1}" displaycolor="${c.toUpperCase()}FF"/>`).join('')}</basematerials>`);
+    let id = 2; const items = [], cfg = [];
     for (const g of groups) {
       const ids = [], partsCfg = [];
       for (const pt of g.parts) {
         const nm = `F${pt.slot} - ${pt.name}`;
-        objs.push(meshXML(id, nm, pt.mesh, pt.slot - 1)); ids.push(id);
-        partsCfg.push(`<part id="${id}" subtype="normal_part"><metadata key="name" value="${attr(nm)}"/><metadata key="extruder" value="${pt.slot}"/></part>`);
+        for (const ch of meshXML(id, nm, pt.mesh, pt.slot - 1)) put(ch);
+        ids.push(id);
+        partsCfg.push(`<part id="${id}" subtype="normal_part"><metadata key="name" value="${xattr(nm)}"/><metadata key="extruder" value="${pt.slot}"/></part>`);
         id++;
       }
-      objs.push(`<object id="${id}" type="model" name="${g.name}"><components>${ids.map(i => `<component objectid="${i}"/>`).join('')}</components></object>`);
+      put(`<object id="${id}" type="model" name="${xattr(g.name)}"><components>${ids.map(i => `<component objectid="${i}"/>`).join('')}</components></object>`);
       // OrcaSlicer / Anycubic Slicer Next read this file for any 3MF: per-part filament assignment
-      cfg.push(`<object id="${id}"><metadata key="name" value="${attr(g.name)}"/><metadata key="extruder" value="${g.parts[0].slot}"/>${partsCfg.join('')}</object>`);
+      cfg.push(`<object id="${id}"><metadata key="name" value="${xattr(g.name)}"/><metadata key="extruder" value="${g.parts[0].slot}"/>${partsCfg.join('')}</object>`);
       items.push(`<item objectid="${id}" transform="1 0 0 0 1 0 0 0 1 ${fmt(g.place[0])} ${fmt(g.place[1])} 0"/>`);
       id++;
     }
-    const mats = `<basematerials id="1">${colors.map((c, i) => `<base name="Filament ${i + 1}" displaycolor="${c.toUpperCase()}FF"/>`).join('')}</basematerials>`;
-    const model = `<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"><metadata name="Title">${title}</metadata><metadata name="Application">Bauble Maker</metadata><resources>${mats}${objs.join('')}</resources><build>${items.join('')}</build></model>`;
-    const ct = '<?xml version="1.0" encoding="UTF-8"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/><Default Extension="config" ContentType="text/xml"/></Types>';
-    const rels = '<?xml version="1.0" encoding="UTF-8"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>';
-    const F = root.fflate;
-    const settings = `<?xml version="1.0" encoding="UTF-8"?>\n<config>${cfg.join('')}</config>`;
-    return F.zipSync({ '[Content_Types].xml': F.strToU8(ct), '_rels/.rels': F.strToU8(rels), '3D/3dmodel.model': F.strToU8(model), 'Metadata/model_settings.config': F.strToU8(settings) }, { level: 6 });
+    put(`</resources><build>${items.join('')}</build></model>`);
+    model.push(new Uint8Array(0), true);
+    file('Metadata/model_settings.config', `<?xml version="1.0" encoding="UTF-8"?>\n<config>${cfg.join('')}</config>`);
+    zip.end();
+    let n = 0; for (const c of chunks) n += c.length;
+    const out = new Uint8Array(n); let o = 0; for (const c of chunks) { out.set(c, o); o += c.length; }
+    return out;
   }
 
   // print-oriented groups. which: 'all'|'top'|'bottom'|'coupler'
@@ -492,5 +510,57 @@
     return { swaps, layers, total: Math.ceil(top / layer) };
   }
 
-  root.BaubleGeom = { auto, FIT, calibration, overshootDeg, plateFit, swapEstimate, derive, build, to3MF, printGroups, transform, bounds, signedVolume, merge, layoutText };
+  // ---------- batch plates ----------
+  // Kobra X bed; the slicer's default prime tower sits at the back-left (x≈15, y≈220), keep that corner empty.
+  const BED = { size: 260, m: 8, gap: 6, zone: { x1: 75, y0: 185 } };
+  // items: [{key, r, sort}] -> plates: [[{key, r, sort, x, y}]]
+  // Items with the same sort key (colour scheme) are kept together; each goes to the first free spot
+  // scanning front-to-back, left-to-right, which settles into a staggered (hex-like) layout.
+  function packPlates(items, bed) {
+    bed = bed || BED;
+    const W = bed.size, m = bed.m, g = bed.gap, Z = bed.zone, step = 1;
+    const sorted = items.slice().sort((a, b) => String(a.sort || '').localeCompare(String(b.sort || '')) || b.r - a.r);
+    const fits = (pl, r, x, y) => {
+      if (x - r < m || y - r < m || x + r > W - m || y + r > W - m) return false;
+      // keep clear of the prime tower corner (rectangle x < Z.x1, y > Z.y0)
+      const dx = Math.max(0, x - Z.x1), dy = Math.max(0, Z.y0 - y);
+      if (Math.hypot(dx, dy) < r + g) return false;
+      for (const q of pl) if (Math.hypot(q.x - x, q.y - y) < q.r + r + g) return false;
+      return true;
+    };
+    const place = (pl, it) => {
+      for (let y = m + it.r; y <= W - m - it.r; y += step)
+        for (let x = m + it.r; x <= W - m - it.r; x += step)
+          if (fits(pl, it.r, x, y)) { pl.push(Object.assign({}, it, { x, y })); return true; }
+      return false;
+    };
+    const plates = [];
+    for (const it of sorted) {
+      if (2 * it.r > W - 2 * m) throw new Error('A part is too wide for the bed.');
+      const cur = plates[plates.length - 1];
+      if (cur && place(cur, it)) continue;
+      const fresh = [];
+      if (!place(fresh, it)) throw new Error('A part does not fit the bed.');
+      plates.push(fresh);
+    }
+    return plates;
+  }
+  // spans: [[z0, z1, slot]] in print orientation, already for every part on the plate
+  function swapsFor(spans, layer) {
+    if (!spans.length) return { swaps: 0, layers: 0 };
+    const top = Math.max(...spans.map(s => s[1]));
+    let swaps = 0, layers = 0;
+    for (let z = layer / 2; z < top; z += layer) {
+      const k = new Set(spans.filter(s => z >= s[0] && z <= s[1]).map(s => s[2])).size;
+      if (k > 1) { swaps += k - 1; layers++; }
+    }
+    return { swaps, layers };
+  }
+  // print-oriented z spans of each part of one piece of a design
+  function spansOf(res, piece) {
+    const g = printGroups(res, piece)[0];
+    return g.parts.map(p => { const b = bounds(p.mesh); return [b[2], b[5], p.slot]; });
+  }
+
+  root.BaubleGeom = { packPlates, swapsFor, spansOf, BED, auto, FIT, calibration, overshootDeg, plateFit, swapEstimate, derive, build, to3MF, printGroups, transform, bounds, signedVolume, merge, layoutText };
 })(typeof window !== 'undefined' ? window : globalThis);
