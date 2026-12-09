@@ -94,6 +94,8 @@ details li{margin:4px 0}
 .steps{margin:6px 0 10px;padding-left:20px;font-size:14px}.steps li{margin:3px 0}
 .wide{width:100%;margin-bottom:6px}
 .calin{display:inline-flex;align-items:center;gap:6px}.calin input{width:84px;min-height:38px;border:1px solid var(--line);border-radius:10px;padding:6px 8px;background:var(--field);font-size:16px;text-align:right}
+.info{border-left:4px solid var(--gold)}.info p{margin:0 0 10px;font-size:14px}
+.ibtns{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}.ibtns a{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
 .kxl{margin:0 0 4px;font-size:14px}.kxl b{font-weight:600}
 .err{background:light-dark(#fff1f3,#2a1418);border:1px solid var(--red);border-radius:12px;padding:10px 12px;font-size:14px;margin-bottom:10px}
 </style>
@@ -123,57 +125,11 @@ details li{margin:4px 0}
     <div id="assign"></div>
   </div>
 
-  <h2>Tuned for Kobra X · silk PLA</h2>
-  <div class="card kx">
+  <h2>Slicing</h2>
+  <div class="card info">
+    <p><b>For best results, slice with the Bauble Silk Smooth preset</b> in Anycubic Slicer Next or OrcaSlicer, with Anycubic PLA Silk as the filament. Parts open already set to filaments 1–4, and the prime tower's default back-left spot is kept clear.</p>
+    <div class="ibtns"><button class="ghost" id="dlProfile">Download preset (.json)</button><a class="ghost" href="https://github.com/ttsvetkoff/bauble-maker/blob/main/SLICER-SETUP.md">One-time setup guide</a></div>
     <p class="kxl" id="kxStats"></p>
-    <details>
-      <summary>What's tuned in the model</summary>
-      <ul>
-        <li>Walls are always a whole number of 0.4 mm nozzle lines (2.0, 2.4 or 2.8 mm depending on size), so the shell prints as solid walls. That's stronger and shinier than walls with infill.</li>
-        <li>Coarse threads (3–4 mm pitch, 2–3 turns) with 0.45 mm clearance at Standard fit. Silk is a bit springy, so this keeps the threads easy to turn.</li>
-        <li>A lead-in chamfer at each thread mouth and a 0.45 mm chamfer on the outer rim. Both cancel out the bulge from the squashed first layer.</li>
-        <li>A thick hanging loop sunk deep into the cap, scaled with the bauble. Hanging pulls across the layers, and that's where silk is weakest.</li>
-        <li>Lettering thickened by default so strokes are at least two nozzle lines wide.</li>
-        <li>Plate laid out for the 260 × 260 mm bed with the back-right corner left free for the prime tower.</li>
-      </ul>
-    </details>
-    <button class="ghost wide" id="dlProfile">Download slicer preset (.json)</button>
-    <details>
-      <summary>Using the preset</summary>
-      <ol class="steps">
-        <li>In Anycubic Slicer Next or OrcaSlicer: <b>File → Import → Import Configs</b> and pick the .json file.</li>
-        <li>Printer: <b>Kobra X 0.4 nozzle</b>. Process: <b>Bauble Silk Smooth 0.12mm</b>. Filament: <b>Anycubic PLA Silk</b> in every slot (or your brand's silk preset).</li>
-        <li>Open the bauble 3MF. In the object list, expand each object and set every part to the filament its name starts with (F1–F4).</li>
-        <li>Slice and check the prime tower sits in the empty back-right corner.</li>
-      </ol>
-    </details>
-    <details>
-      <summary>What the preset does for the surface</summary>
-      <ul>
-        <li><b>0.12 mm layers.</b> The stair-steps near the top of the dome are what show most on a sphere. Going from 0.16 to 0.12 mm cuts them by a quarter. The cost is longer prints and more colour swaps.</li>
-        <li><b>Six walls and the Arachne wall generator,</b> so the shell is solid, even lines with no infill showing through. The outer wall prints last and is placed precisely.</li>
-        <li><b>Outer wall at 40 mm/s and 1000 mm/s² acceleration.</b> Silk shines most evenly when slow, and low acceleration avoids ringing on a bed-slinger.</li>
-        <li><b>Scarf seam at the back:</b> the seam ramps in gradually instead of leaving a blob, and gets wiped. Lettering at 0° and 180° stays clear of it.</li>
-        <li><b>Avoid crossing walls on,</b> so the nozzle doesn't drag across the shell and leave marks. Elephant-foot compensation is on and there's no brim, keeping the rims clean where they meet.</li>
-        <li><b>Bigger prime volume (45 mm³),</b> so pale lettering doesn't pick up a tint from red.</li>
-      </ul>
-    </details>
-    <details>
-      <summary>Filament and calibration</summary>
-      <ul>
-        <li>Start from the <b>Anycubic PLA Silk</b> filament preset: 220 °C, 230 °C first layer, 65 °C bed, flow 0.95. For more shine, try 225 °C.</li>
-        <li>Run the slicer's <b>Flow rate</b> and <b>Pressure advance</b> calibrations once per silk spool. On a shiny surface, those two account for most of the visible blemishes.</li>
-        <li>Dry the spool if it crackles or strings. Silk takes on moisture easily, and wet silk prints dull with wisps.</li>
-      </ul>
-    </details>
-    <details>
-      <summary>Finishing</summary>
-      <ul>
-        <li>Don't sand silk, because it kills the shine. Clear any wisps with a few seconds of a heat gun at a distance, or a lighter flick.</li>
-        <li>Pick off stray strings inside the threads with a craft knife before the first close.</li>
-      </ul>
-    </details>
-
   </div>
 
   <h2>Download</h2>
@@ -446,8 +402,8 @@ function rebuild() {
     `<span>Ø <b>${S.P.D} mm</b></span><span>Opening <b>${(2 * d.rb).toFixed(0)} mm</b></span><span>Coupler <b>${d.Hc.toFixed(1)} mm</b> tall</span><span>Overall height <b>${height.toFixed(0)} mm</b></span>`;
   if (!errs.length) {
     const fit = G.plateFit(d), sw = G.swapEstimate(result, 0.12);
-    $('#kxStats').innerHTML = (fit.fits ? 'All three parts fit the 260 mm bed together, with the back-right corner free for the prime tower.' : '<b>Too big for one 260 mm plate.</b> Download the parts separately.') +
-      (sw.swaps ? ` About <b>${sw.swaps} filament swaps</b> over ${sw.layers} of ${sw.total} layers at 0.12 mm. Fewer colours on the same layers means fewer swaps.` : ' Single colour: no swaps.');
+    $('#kxStats').innerHTML = (fit.fits ? 'Fits one 260 mm Kobra X plate.' : '<b>Too big for one 260 mm plate.</b> Download the parts separately.') +
+      (sw.swaps ? ` About <b>${sw.swaps} filament swaps</b> at 0.12 mm layers.` : ' Single colour: no swaps.');
     $('#dlAll').disabled = !fit.fits;
   } else $('#kxStats').textContent = '';
   document.querySelectorAll('#texts .card').forEach((card, i) => {

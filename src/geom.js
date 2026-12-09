@@ -430,20 +430,29 @@
 
   // groups: [{name, parts:[{name, mesh, slot}], place:[x,y]}] ; colors: 4 hex strings
   function to3MF(groups, colors, title) {
-    let id = 2; const objs = [], items = [];
+    let id = 2; const objs = [], items = [], cfg = [];
+    const attr = (v) => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
     for (const g of groups) {
-      const ids = [];
-      for (const pt of g.parts) { objs.push(meshXML(id, `F${pt.slot} - ${pt.name}`, pt.mesh, pt.slot - 1)); ids.push(id); id++; }
+      const ids = [], partsCfg = [];
+      for (const pt of g.parts) {
+        const nm = `F${pt.slot} - ${pt.name}`;
+        objs.push(meshXML(id, nm, pt.mesh, pt.slot - 1)); ids.push(id);
+        partsCfg.push(`<part id="${id}" subtype="normal_part"><metadata key="name" value="${attr(nm)}"/><metadata key="extruder" value="${pt.slot}"/></part>`);
+        id++;
+      }
       objs.push(`<object id="${id}" type="model" name="${g.name}"><components>${ids.map(i => `<component objectid="${i}"/>`).join('')}</components></object>`);
+      // OrcaSlicer / Anycubic Slicer Next read this file for any 3MF: per-part filament assignment
+      cfg.push(`<object id="${id}"><metadata key="name" value="${attr(g.name)}"/><metadata key="extruder" value="${g.parts[0].slot}"/>${partsCfg.join('')}</object>`);
       items.push(`<item objectid="${id}" transform="1 0 0 0 1 0 0 0 1 ${fmt(g.place[0])} ${fmt(g.place[1])} 0"/>`);
       id++;
     }
     const mats = `<basematerials id="1">${colors.map((c, i) => `<base name="Filament ${i + 1}" displaycolor="${c.toUpperCase()}FF"/>`).join('')}</basematerials>`;
     const model = `<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"><metadata name="Title">${title}</metadata><metadata name="Application">Bauble Maker</metadata><resources>${mats}${objs.join('')}</resources><build>${items.join('')}</build></model>`;
-    const ct = '<?xml version="1.0" encoding="UTF-8"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>';
+    const ct = '<?xml version="1.0" encoding="UTF-8"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/><Default Extension="config" ContentType="text/xml"/></Types>';
     const rels = '<?xml version="1.0" encoding="UTF-8"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>';
     const F = root.fflate;
-    return F.zipSync({ '[Content_Types].xml': F.strToU8(ct), '_rels/.rels': F.strToU8(rels), '3D/3dmodel.model': F.strToU8(model) }, { level: 6 });
+    const settings = `<?xml version="1.0" encoding="UTF-8"?>\n<config>${cfg.join('')}</config>`;
+    return F.zipSync({ '[Content_Types].xml': F.strToU8(ct), '_rels/.rels': F.strToU8(rels), '3D/3dmodel.model': F.strToU8(model), 'Metadata/model_settings.config': F.strToU8(settings) }, { level: 6 });
   }
 
   // print-oriented groups. which: 'all'|'top'|'bottom'|'coupler'
@@ -455,7 +464,7 @@
     const bot = { name: 'Bauble bottom half', parts: pick('bottom').sort(order).map(p => Object.assign({}, p, { mesh: transform(p.mesh, flipX) })) };
     const cp = { name: 'Thread coupler', parts: pick('coupler').map(p => Object.assign({}, p, { mesh: transform(p.mesh, (x, y, z) => [x, y, z + cz]) })) };
     const bed = 260, m = 10, gap = 8, C = bed / 2, rc = d.rRoot + d.h;
-    top.place = [m + R, m + R]; bot.place = [m + 3 * R + gap, m + R]; cp.place = [m + rc, m + 2 * R + gap + rc];
+    top.place = [m + R, m + R]; bot.place = [m + 3 * R + gap, m + R]; cp.place = [bed - m - rc, m + 2 * R + gap + rc];
     if (which === 'top') { top.place = [C, C]; return [top]; }
     if (which === 'bottom') { bot.place = [C, C]; return [bot]; }
     if (which === 'coupler') { cp.place = [C, C]; return [cp]; }
@@ -463,7 +472,12 @@
   }
 
   // does the full set fit a 260 mm bed with room left for the prime tower?
-  function plateFit(d) { const need = 10 + 4 * d.R + 8 + 10; return { fits: need <= 260, need }; }
+  // halves side by side must fit, and the back-left corner (slicer's default prime tower spot, ~x15 y220) must stay clear
+  function plateFit(d) {
+    const need = 10 + 4 * d.R + 8 + 10, rc = d.rRoot + d.h;
+    const towerClear = 10 + 2 * d.R + 8 + 2 * rc <= 260 && (260 - 10 - 2 * rc) > 55;
+    return { fits: need <= 260 && towerClear, need };
+  }
 
   // rough count of filament swaps: per layer, (filaments present - 1)
   function swapEstimate(res, layer) {
