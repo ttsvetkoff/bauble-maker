@@ -126,7 +126,7 @@
     "minimum_sparse_infill_area": "15",
     "mmu_segmented_region_interlocking_depth": "0",
     "mmu_segmented_region_max_width": "0",
-    "notes": "Bauble Maker preset for silk PLA on Anycubic Kobra X (0.4 nozzle). Use with the 'Anycubic PLA Silk' filament preset. Surface-first: 0.12 mm layers, solid 6-wall shell, slow outer wall at low acceleration, scarf seam at the back, no brim. https://ttsvetkoff.github.io/bauble-maker/",
+    "notes": "Bauble Maker preset for silk PLA on Anycubic Kobra X (0.4 nozzle). Use with the 'Anycubic PLA Silk' filament preset and plate type 'Textured PEI Plate'. Surface-first: 0.12 mm layers, solid 6-wall shell, slow outer wall at low acceleration, scarf seam at the back, no brim. https://ttsvetkoff.github.io/bauble-maker/",
     "only_one_wall_first_layer": "0",
     "only_one_wall_top": "1",
     "ooze_prevention": "0",

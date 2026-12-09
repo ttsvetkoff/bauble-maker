@@ -19,6 +19,7 @@ This is a one-time setup of Anycubic Slicer Next (or OrcaSlicer) so that every b
 
 - Anycubic Slicer Next with the **Kobra X 0.4 nozzle** printer added. OrcaSlicer 2.x works the same way; its built-in Kobra X profiles are what the preset is built on.
 - Four silk PLA spools loaded in the ACE slots.
+- The **textured PEI** plate fitted, clean (wipe with isopropyl alcohol, or wash with dish soap every few prints). No glue stick.
 - Bauble Maker's **Filaments 1–4** colours set to match ACE slots 1–4. Slot numbers are what carry over to the slicer, not colours.
 
 > Menu names below are OrcaSlicer's. Anycubic Slicer Next is built on OrcaSlicer and uses the same menus in almost all cases. If a label differs, look for the nearest match.
@@ -55,7 +56,7 @@ Do this for each silk colour you own:
    | Filament colour | The spool's colour | Shows correctly in the preview and flush calculation |
    | Nozzle temperature | 220–225 °C | Silk shines more evenly a little hotter. Start at 220 and try 225 |
    | First layer nozzle | 230 °C | Stock value, keep it |
-   | Bed (textured/smooth PEI) | 65 °C | Stock value, keep it |
+   | Bed, textured PEI plate | 65 °C, first layer too | Stock value, keep it. The silk preset already sets 65 °C for the textured plate |
    | Fan min / max / overhang | 80 / 100 / 100 % | Stock value, keep it. The dome top needs the cooling |
 
 4. **Save as** a clear name, for example `Silk Red - Anycubic`.
@@ -78,6 +79,7 @@ The slicer remembers the last printer, process and filament selection for new pr
 - Printer: **Kobra X 0.4 nozzle**
 - Process: **Bauble Silk Smooth 0.12mm @Anycubic Kobra X**
 - Filament slots 1–4: your saved silk presets, in ACE order
+- **Plate type: Textured PEI Plate.** This is the dropdown next to the printer selection. It decides which bed temperature the filament presets use, and it's saved per project, so new projects start from your last choice.
 
 Every 3MF you open afterwards slices with these.
 
@@ -99,8 +101,9 @@ The correction is stored in your browser in mm of thread, so it holds across siz
 1. In Bauble Maker: set the diameter, text and filaments, then **Download 3MF**.
 2. Open the 3MF in the slicer (drag it in, or *File → Import → Import 3MF/STL…*). If asked, load it as one object with multiple parts.
 3. Check the object list: each object expands to parts named `F1 - …` to `F4 - …`, already set to those filaments.
-4. **Slice.** Check the prime tower sits in the empty back-left corner.
+4. Check the plate type reads **Textured PEI Plate**, then **Slice**. Check the prime tower sits in the empty back-left corner.
 5. **Print.** Halves print rim-down, the coupler standing up. No supports, no brim.
+6. **Remove** once the bed is below about 35 °C. Silk PLA releases from textured PEI as it cools, and flexing the plate pops the halves off. Don't pry at the rims; they're the mating faces.
 
 ---
 
@@ -137,6 +140,9 @@ Base: OrcaSlicer's `0.16mm High Quality @Anycubic Kobra X`, with the values abov
 | Slicer asks to load as a single object | Answer **Yes**. Each half is one object with several parts. |
 | Prime tower overlaps a part | Drag the tower into the empty back-left area, or download the parts separately. |
 | Pale lettering looks pink or tinted | Open **Flushing volumes** (next to the filament list) and raise the value for that colour change, or raise the multiplier to 1.2. |
+| Halves lift at the rim edge | Clean the plate with isopropyl alcohol or soap and water; finger grease is the usual cause. If it persists, set the first layer nozzle to 235 °C. |
+| Parts stuck after cooling | Flex the plate. If it still won't release, the first layer is squished too hard: check the Z offset. |
+| Seam between halves shows a fine gap | Expected. Rims printed on textured PEI carry the plate texture, about 0.1 mm. The outer chamfer turns it into a neat groove line. |
 | Matte streaks, dull patches | Too fast or too cold for that spool. Try 225 °C and check its flow calibration. |
 | Stringing inside the threads | Dry the spool. Pick strings out with a craft knife before the first close. |
 | Thread too tight / too loose | Bauble Maker → *Thread fit* → Snug / Loose. Re-run the alignment test after changing it. |
@@ -147,3 +153,4 @@ Base: OrcaSlicer's `0.16mm High Quality @Anycubic Kobra X`, with the values abov
 
 - Don't sand silk; it removes the shine.
 - A brief pass with a heat gun at a distance clears wisps.
+- Rim faces carry the textured PEI pattern. They're hidden when closed, so leave them; sanding them makes the seam gap bigger.
