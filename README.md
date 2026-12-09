@@ -23,7 +23,7 @@ Browser app that generates printable, screw-together hollow Christmas baubles wi
 | `src/template.html` | UI, viewer (three.js), downloads |
 | `src/build.cjs` | Inlines `geom.js` and the fonts into `index.html` |
 | `fonts/` | WOFF files from Fontsource |
-| `profiles/` | Process preset for Anycubic Slicer Next 1.3 (File → Import → Import Configs). `profiles/orcaslicer/` has a standalone version for OrcaSlicer. |
+| `profiles/` | Process preset for Anycubic Slicer Next (File → Import → Import Configs) |
 
 ## Rebuild
 
