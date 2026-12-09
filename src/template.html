@@ -139,8 +139,8 @@ details li{margin:4px 0}
 
   <h2>Slicing</h2>
   <div class="card info">
-    <p><b>For best results, slice with your Bauble Silk Smooth 0.12mm process preset</b> in Anycubic Slicer Next, with Anycubic PLA Silk as the filament and plate type set to Textured PEI. The setup guide walks you through creating it once. Parts open already set to filaments 1–4, and the prime tower's default back-left spot is kept clear.</p>
-    <div class="ibtns"><a class="ghost" href="https://github.com/ttsvetkoff/bauble-maker/blob/main/SLICER-SETUP.md">One-time setup guide</a></div>
+    <p><b>For best results, slice with your Bauble Silk Smooth 0.12mm process preset</b> in Anycubic Slicer Next, with Anycubic PLA Silk as the filament and plate type set to Textured PEI. Import it once: <b>File → Import → Import Configs</b>. Parts open already set to filaments 1–4, and the prime tower's default back-left spot is kept clear.</p>
+    <div class="ibtns"><button class="ghost" id="dlProfile">Download preset (.json)</button><a class="ghost" href="https://github.com/ttsvetkoff/bauble-maker/blob/main/SLICER-SETUP.md">One-time setup guide</a></div>
     <p class="kxl" id="kxStats"></p>
   </div>
 
@@ -173,6 +173,7 @@ details li{margin:4px 0}
 </main>
 
 <script type="application/json" id="fontdata">/*FONTS*/</script>
+<script type="application/json" id="profiledata">/*PROFILE*/</script>
 <script src="https://cdn.jsdelivr.net/npm/earcut@2.2.4/dist/earcut.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/clipper-lib@6.4.2/clipper.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/fflate@0.8.2/umd/index.js"></script>
@@ -263,6 +264,18 @@ $('#calApply').addEventListener('click', () => {
 });
 $('#alignCard').addEventListener('click', (e) => { if (e.target.id === 'calReset') { S.P.alignMM = 0; schedule(); } });
 $('#dlCal').addEventListener('click', () => exportPart('all', 'cal'));
+const PROFILE = JSON.parse($('#profiledata').textContent);
+$('#dlProfile').addEventListener('click', async () => {
+  const name = PROFILE.name + '.json', body = JSON.stringify(PROFILE, null, 4);
+  if (dlCap) {
+    try { await dlCap.save({ filename: name, data: body }); status('Saved ' + name); }
+    catch (e) { status(e && e.code === 'declined' ? 'Download cancelled.' : 'Download isn’t available here.'); }
+    return;
+  }
+  const url = URL.createObjectURL(new Blob([body], { type: 'application/json' }));
+  const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000); status('Saved ' + name);
+});
 
 let lastD = S.P.D;
 $('#baubleCard').addEventListener('input', (e) => {

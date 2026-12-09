@@ -1,6 +1,6 @@
 # Slicer setup: Kobra X + silk PLA + textured PEI
 
-This is a one-time setup of Anycubic Slicer Next so that every bauble from [Bauble Maker](https://ttsvetkoff.github.io/bauble-maker/) slices with the smoothest surface. Everything is entered by hand; nothing needs importing. After setup, each new bauble takes: **export → open → slice → print**.
+This is a one-time setup of Anycubic Slicer Next so that every bauble from [Bauble Maker](https://ttsvetkoff.github.io/bauble-maker/) slices with the smoothest surface. After setup, each new bauble takes: **export → open → slice → print**.
 
 ---
 
@@ -10,7 +10,7 @@ This is a one-time setup of Anycubic Slicer Next so that every bauble from [Baub
 |---|---|---|
 | Filament per part (F1–F4) | Inside every exported 3MF | Automatic |
 | Plate layout, prime tower clearance | Inside every exported 3MF | Automatic |
-| Print settings (layers, walls, seam, speeds) | Your process preset **Bauble Silk Smooth 0.12mm** | Once, [step 2](#step-2-create-the-process-preset) |
+| Print settings (layers, walls, seam, speeds) | Process preset **Bauble Silk Smooth 0.12mm @AC KX** | Once, [step 2](#step-2-create-the-process-preset) |
 | Temperatures, fan, flow, pressure advance | Filament presets, one per spool | Once per spool, [steps 3–4](#step-3-create-a-filament-preset-per-spool) |
 | Plate type and selected presets | Remembered by the slicer | Once, [step 5](#step-5-leave-everything-selected) |
 | Thread alignment correction | Your browser, in Bauble Maker | Once, [step 6](#step-6-run-the-alignment-test) |
@@ -33,14 +33,27 @@ Several settings below are hidden in the default view.
 
 ## Step 2: Create the process preset
 
-### 2.1 Pick the starting preset
+### Option A: import it (try this first)
 
-1. Printer: **Kobra X 0.4 nozzle**.
-2. Process: **0.16mm High Quality @Anycubic Kobra X**. If your list names it differently, pick the Kobra X preset closest to 0.16 mm *High Quality*, *Fine* or *Optimal*.
+1. Download **`Bauble Silk Smooth 0.12mm @AC KX.json`** from Bauble Maker's *Slicing* box, or from [`profiles/`](profiles/) in this repo.
+2. Select printer **Anycubic Kobra X 0.4 nozzle**.
+3. **File → Import → Import Configs…** and pick the file. It should report **1 config imported**.
+4. Select **Bauble Silk Smooth 0.12mm @AC KX** in the Process dropdown and check *Quality → Layer height* reads **0.12**. Skip to [step 3](#step-3-create-a-filament-preset-per-spool).
+
+The file is in the same format as a preset exported from Anycubic Slicer Next 1.3: it builds on the built-in **0.12mm High Quality @Anycubic Kobra X 0.4 nozzle** and stores only the changes in 2.2–2.7 below.
+
+If it still reports **0 configs imported**, use option B.
+
+### Option B: create it by hand
+
+#### 2.1 Pick the starting preset
+
+1. Printer: **Anycubic Kobra X 0.4 nozzle**.
+2. Process: **0.12mm High Quality @Anycubic Kobra X 0.4 nozzle**.
 
 You only change the settings listed below. Leave everything else as the starting preset has it.
 
-### 2.2 Quality tab
+#### 2.2 Quality tab
 
 | Group | Setting | Set to |
 |---|---|---|
@@ -66,7 +79,7 @@ You only change the settings listed below. Leave everything else as the starting
 | Seam | Wipe before external loop | **On** |
 | Overhangs | Detect overhang wall | **On** |
 
-### 2.3 Strength tab
+#### 2.3 Strength tab
 
 | Group | Setting | Set to |
 |---|---|---|
@@ -77,7 +90,7 @@ You only change the settings listed below. Leave everything else as the starting
 | Infill | Sparse infill pattern | **Gyroid** |
 | Advanced | Ensure vertical shell thickness | **All** |
 
-### 2.4 Speed tab
+#### 2.4 Speed tab
 
 | Group | Setting | Set to |
 |---|---|---|
@@ -101,13 +114,13 @@ You only change the settings listed below. Leave everything else as the starting
 | Advanced | Extrusion rate smoothing | **300** mm³/s² |
 | Advanced | Smoothing segment length | **3** mm |
 
-### 2.5 Support tab
+#### 2.5 Support tab
 
 | Group | Setting | Set to |
 |---|---|---|
 | Support | Enable support | **Off** |
 
-### 2.6 Multimaterial tab
+#### 2.6 Multimaterial tab
 
 | Group | Setting | Set to |
 |---|---|---|
@@ -117,16 +130,16 @@ You only change the settings listed below. Leave everything else as the starting
 | Flush options | Flush into objects' infill | **Off** |
 | Flush options | Flush into this object | **Off** |
 
-### 2.7 Others tab
+#### 2.7 Others tab
 
 | Group | Setting | Set to |
 |---|---|---|
 | Brim | Brim type | **No-brim** |
 
-### 2.8 Save it
+#### 2.8 Save it
 
 1. Click the **save** icon next to the Process dropdown.
-2. Name it **Bauble Silk Smooth 0.12mm** and confirm.
+2. Name it **Bauble Silk Smooth 0.12mm @AC KX** and confirm.
 
 **Check:** reselect it from the Process dropdown and confirm *Quality → Layer height* reads **0.12**.
 
@@ -165,7 +178,7 @@ If the Kobra X is connected over LAN, the slicer may offer to **sync filaments f
 
 ## Step 4: Calibrate each spool (once per spool)
 
-Silk shows every flow error, and these two calibrations make the biggest visible difference. Use the **Calibration** menu with **Bauble Silk Smooth 0.12mm** and the spool's filament preset selected.
+Silk shows every flow error, and these two calibrations make the biggest visible difference. Use the **Calibration** menu with **Bauble Silk Smooth 0.12mm @AC KX** and the spool's filament preset selected.
 
 1. **Flow rate**: *Calibration → Flow rate → Pass 1*, print, pick the smoothest top patch, enter its value. Repeat with *Pass 2*. Save the result into the filament preset.
 2. **Pressure advance**: *Calibration → Pressure advance*, pattern method. Pick the sharpest corners and save into the filament preset.
@@ -176,9 +189,9 @@ About 20 minutes per spool. Re-run if you change nozzle or brand.
 
 The slicer remembers your last selection for new projects. Finish with:
 
-- Printer: **Kobra X 0.4 nozzle**
+- Printer: **Anycubic Kobra X 0.4 nozzle**
 - Plate type: **Textured PEI Plate** (dropdown next to the printer selection). It decides which bed temperature the filament presets use.
-- Process: **Bauble Silk Smooth 0.12mm**
+- Process: **Bauble Silk Smooth 0.12mm @AC KX**
 - Filament slots 1–4: your saved silk presets, in ACE order
 
 ## Step 6: Run the alignment test
@@ -199,7 +212,7 @@ The correction is stored in your browser in mm of thread, so it holds across siz
 1. In Bauble Maker: set the diameter, text and filaments, then **Download 3MF**.
 2. Open the 3MF in the slicer (drag it in, or *File → Import → Import 3MF/STL…*). If asked, load it as one object with multiple parts.
 3. Check the object list: each object expands to parts named `F1 - …` to `F4 - …`, already set to those filaments.
-4. Check the plate type reads **Textured PEI Plate** and the process reads **Bauble Silk Smooth 0.12mm**, then **Slice**. Check the prime tower sits in the empty back-left corner.
+4. Check the plate type reads **Textured PEI Plate** and the process reads **Bauble Silk Smooth 0.12mm @AC KX**, then **Slice**. Check the prime tower sits in the empty back-left corner.
 5. **Print.** Halves print rim-down, the coupler standing up. No supports, no brim.
 6. **Remove** once the bed is below about 35 °C: flex the plate and the halves pop off. Don't pry at the rims; they're the mating faces.
 
@@ -229,6 +242,7 @@ Colour swaps happen once per layer, however many parts are on the plate, so prin
 
 | Symptom | Fix |
 |---|---|
+| Import reports 0 configs | Make sure the printer is **Anycubic Kobra X 0.4 nozzle** before importing. If it still fails, create the preset by hand (option B). |
 | A setting from step 2 isn't visible | Turn on the Advanced / Expert view ([step 1](#step-1-show-all-settings)). Labels can differ slightly between versions: look in the same tab and group. |
 | Process resets after picking another printer | The preset belongs to the Kobra X. Reselect the Kobra X 0.4 nozzle printer. |
 | All parts come in as filament 1 | Your slicer build ignored the embedded assignment. Set each part to the number its name starts with (`F2 - …` → filament 2). |
