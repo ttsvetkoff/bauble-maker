@@ -1,6 +1,6 @@
-# Slicer setup: Kobra X + silk PLA
+# Slicer setup: Kobra X + silk PLA + textured PEI
 
-This is a one-time setup of Anycubic Slicer Next (or OrcaSlicer) so that every bauble from [Bauble Maker](https://ttsvetkoff.github.io/bauble-maker/) opens ready to slice with the smoothest surface. After this, each new bauble takes: **export → open → slice → print**.
+This is a one-time setup of Anycubic Slicer Next so that every bauble from [Bauble Maker](https://ttsvetkoff.github.io/bauble-maker/) slices with the smoothest surface. Everything is entered by hand; nothing needs importing. After setup, each new bauble takes: **export → open → slice → print**.
 
 ---
 
@@ -10,38 +10,138 @@ This is a one-time setup of Anycubic Slicer Next (or OrcaSlicer) so that every b
 |---|---|---|
 | Filament per part (F1–F4) | Inside every exported 3MF | Automatic |
 | Plate layout, prime tower clearance | Inside every exported 3MF | Automatic |
-| Print settings (layers, walls, seam, speeds) | Process preset **Bauble Silk Smooth 0.12mm** | Once, [step 2](#step-2-import-the-process-preset) |
+| Print settings (layers, walls, seam, speeds) | Your process preset **Bauble Silk Smooth 0.12mm** | Once, [step 2](#step-2-create-the-process-preset) |
 | Temperatures, fan, flow, pressure advance | Filament presets, one per spool | Once per spool, [steps 3–4](#step-3-create-a-filament-preset-per-spool) |
-| Which preset is selected | Remembered by the slicer between sessions | Once, [step 5](#step-5-leave-the-presets-selected) |
+| Plate type and selected presets | Remembered by the slicer | Once, [step 5](#step-5-leave-everything-selected) |
 | Thread alignment correction | Your browser, in Bauble Maker | Once, [step 6](#step-6-run-the-alignment-test) |
 
 ## Prerequisites
 
-- Anycubic Slicer Next with the **Kobra X 0.4 nozzle** printer added. OrcaSlicer 2.x works the same way; its built-in Kobra X profiles are what the preset is built on.
+- Anycubic Slicer Next with the **Kobra X 0.4 nozzle** printer added.
 - Four silk PLA spools loaded in the ACE slots.
-- The **textured PEI** plate fitted, clean (wipe with isopropyl alcohol, or wash with dish soap every few prints). No glue stick.
+- The **textured PEI** plate fitted and clean: wipe with isopropyl alcohol, or wash with dish soap every few prints. No glue stick.
 - Bauble Maker's **Filaments 1–4** colours set to match ACE slots 1–4. Slot numbers are what carry over to the slicer, not colours.
-
-> Menu names below are OrcaSlicer's. Anycubic Slicer Next is built on OrcaSlicer and uses the same menus in almost all cases. If a label differs, look for the nearest match.
 
 ---
 
-## Step 1: Download the preset
+## Step 1: Show all settings
 
-Get **`Bauble Silk Smooth 0.12mm @Anycubic Kobra X.json`** from either:
+Several settings below are hidden in the default view.
 
-- the **Download preset (.json)** button in Bauble Maker's *Slicing* box, or
-- [`profiles/`](profiles/) in this repo.
+1. In the **Process** panel, find the view switch (top-right of the panel, labelled *Advanced* or *Simple / Advanced / Expert*).
+2. Switch it **on** (or select **Expert**).
 
-## Step 2: Import the process preset
+## Step 2: Create the process preset
 
-1. Open the slicer and select printer **Kobra X 0.4 nozzle**.
-2. **File → Import → Import Configs…** and pick the `.json` file.
-3. Open the **Process** dropdown. **Bauble Silk Smooth 0.12mm @Anycubic Kobra X** appears under *User presets*.
+### 2.1 Pick the starting preset
 
-The preset is self-contained: it doesn't depend on any built-in preset name. It's marked compatible with all printers, so it shows up whatever your Kobra X profile is called.
+1. Printer: **Kobra X 0.4 nozzle**.
+2. Process: **0.16mm High Quality @Anycubic Kobra X**. If your list names it differently, pick the Kobra X preset closest to 0.16 mm *High Quality*, *Fine* or *Optimal*.
 
-**Check:** select it and confirm *Quality → Layer height* reads **0.12**.
+You only change the settings listed below. Leave everything else as the starting preset has it.
+
+### 2.2 Quality tab
+
+| Group | Setting | Set to |
+|---|---|---|
+| Layer height | Layer height | **0.12** mm |
+| Layer height | Initial layer height | **0.2** mm |
+| Precision | Precise wall | **On** |
+| Precision | Elephant foot compensation | **0.15** mm |
+| Wall generator | Wall generator | **Arachne** |
+| Walls and surfaces | Walls printing order | **Inner/Outer** |
+| Walls and surfaces | Avoid crossing walls | **On** |
+| Walls and surfaces | Only one wall on top surfaces | **On** |
+| Seam | Seam position | **Back** |
+| Seam | Staggered inner seams | **On** |
+| Seam | Seam gap | **0%** |
+| Seam | Scarf joint seam (beta) | **Contour and hole** |
+| Seam | Conditional scarf joint | **On** |
+| Seam | Conditional angle threshold | **155°** |
+| Seam | Scarf joint speed | **30** mm/s |
+| Seam | Scarf around entire wall | **Off** |
+| Seam | Scarf length | **10** mm |
+| Seam | Scarf steps | **10** |
+| Seam | Wipe on loops | **On** |
+| Seam | Wipe before external loop | **On** |
+| Overhangs | Detect overhang wall | **On** |
+
+### 2.3 Strength tab
+
+| Group | Setting | Set to |
+|---|---|---|
+| Walls | Wall loops | **6** |
+| Top/bottom shells | Top shell layers | **6** |
+| Top/bottom shells | Bottom shell layers | **5** |
+| Infill | Sparse infill density | **15%** |
+| Infill | Sparse infill pattern | **Gyroid** |
+| Advanced | Ensure vertical shell thickness | **All** |
+
+### 2.4 Speed tab
+
+| Group | Setting | Set to |
+|---|---|---|
+| Initial layer speed | Initial layer | **40** mm/s |
+| Initial layer speed | Initial layer infill | **60** mm/s |
+| Initial layer speed | Number of slow layers | **2** |
+| Other layers speed | Outer wall | **40** mm/s |
+| Other layers speed | Inner wall | **80** mm/s |
+| Other layers speed | Small perimeters | **50%** |
+| Other layers speed | Sparse infill | **100** mm/s |
+| Other layers speed | Internal solid infill | **100** mm/s |
+| Other layers speed | Top surface | **80** mm/s |
+| Other layers speed | Gap infill | **80** mm/s |
+| Overhang speed | Slow down for overhang | **On** |
+| Overhang speed | 10–25% / 25–50% / 50–75% / 75–100% | **40 / 25 / 10 / 10** mm/s |
+| Acceleration | Normal printing | **3000** mm/s² |
+| Acceleration | Outer wall | **1000** mm/s² |
+| Acceleration | Inner wall | **2500** mm/s² |
+| Acceleration | Top surface | **1500** mm/s² |
+| Acceleration | Travel | **6000** mm/s² |
+| Advanced | Extrusion rate smoothing | **300** mm³/s² |
+| Advanced | Smoothing segment length | **3** mm |
+
+### 2.5 Support tab
+
+| Group | Setting | Set to |
+|---|---|---|
+| Support | Enable support | **Off** |
+
+### 2.6 Multimaterial tab
+
+| Group | Setting | Set to |
+|---|---|---|
+| Prime tower | Enable | **On** |
+| Prime tower | Width | **35** mm |
+| Prime tower | Prime volume | **45** mm³ |
+| Flush options | Flush into objects' infill | **Off** |
+| Flush options | Flush into this object | **Off** |
+
+### 2.7 Others tab
+
+| Group | Setting | Set to |
+|---|---|---|
+| Brim | Brim type | **No-brim** |
+
+### 2.8 Save it
+
+1. Click the **save** icon next to the Process dropdown.
+2. Name it **Bauble Silk Smooth 0.12mm** and confirm.
+
+**Check:** reselect it from the Process dropdown and confirm *Quality → Layer height* reads **0.12**.
+
+### Why these values
+
+| Change | Effect on the surface |
+|---|---|
+| 0.12 mm layers | The stair-steps near the top of the dome are what show most on a sphere. This cuts them by a quarter compared to 0.16 mm. |
+| 6 walls, Arachne | The 2.0–2.8 mm shell prints as solid, even lines, so no infill shows through. |
+| Outer wall last, 40 mm/s, 1000 mm/s² | Silk shines most evenly when slow; low acceleration avoids ringing on a bed-slinger. |
+| Scarf seam at the back, wiped | The seam ramps in instead of leaving a blob. Lettering at 0° and 180° stays clear of it. |
+| Avoid crossing walls | The nozzle doesn't drag across the shell and leave marks. |
+| Elephant-foot compensation, no brim | Clean rims where the halves meet. |
+| Prime volume 45 mm³ | Pale lettering doesn't pick up a tint from red. |
+| Speeds capped at 100 mm/s | Faster gives matte streaks and weaker layers on silk. |
 
 ## Step 3: Create a filament preset per spool
 
@@ -53,42 +153,40 @@ Do this for each silk colour you own:
 
    | Setting | Value | Why |
    |---|---|---|
-   | Filament colour | The spool's colour | Shows correctly in the preview and flush calculation |
-   | Nozzle temperature | 220–225 °C | Silk shines more evenly a little hotter. Start at 220 and try 225 |
+   | Filament colour | The spool's colour | Correct preview and flush calculation |
+   | Nozzle temperature | 220–225 °C | Silk shines more evenly a little hotter. Start at 220, try 225 |
    | First layer nozzle | 230 °C | Stock value, keep it |
-   | Bed, textured PEI plate | 65 °C, first layer too | Stock value, keep it. The silk preset already sets 65 °C for the textured plate |
+   | Bed, textured PEI plate (first layer and other layers) | 65 °C | Stock value, keep it |
    | Fan min / max / overhang | 80 / 100 / 100 % | Stock value, keep it. The dome top needs the cooling |
 
 4. **Save as** a clear name, for example `Silk Red - Anycubic`.
 
-If the Kobra X is connected over LAN, the slicer may offer to **sync filaments from the printer**. That fills slot colours and types from the ACE, and you then pick your saved presets per slot.
+If the Kobra X is connected over LAN, the slicer may offer to **sync filaments from the printer**. That fills slot colours and types from the ACE; then pick your saved presets per slot.
 
 ## Step 4: Calibrate each spool (once per spool)
 
-Silk shows every flow error. These two calibrations make the biggest visible difference. Use the **Calibration** menu with the Bauble Silk Smooth process and the spool's filament preset selected.
+Silk shows every flow error, and these two calibrations make the biggest visible difference. Use the **Calibration** menu with **Bauble Silk Smooth 0.12mm** and the spool's filament preset selected.
 
 1. **Flow rate**: *Calibration → Flow rate → Pass 1*, print, pick the smoothest top patch, enter its value. Repeat with *Pass 2*. Save the result into the filament preset.
 2. **Pressure advance**: *Calibration → Pressure advance*, pattern method. Pick the sharpest corners and save into the filament preset.
 
 About 20 minutes per spool. Re-run if you change nozzle or brand.
 
-## Step 5: Leave the presets selected
+## Step 5: Leave everything selected
 
-The slicer remembers the last printer, process and filament selection for new projects. Finish with:
+The slicer remembers your last selection for new projects. Finish with:
 
 - Printer: **Kobra X 0.4 nozzle**
-- Process: **Bauble Silk Smooth 0.12mm @Anycubic Kobra X**
+- Plate type: **Textured PEI Plate** (dropdown next to the printer selection). It decides which bed temperature the filament presets use.
+- Process: **Bauble Silk Smooth 0.12mm**
 - Filament slots 1–4: your saved silk presets, in ACE order
-- **Plate type: Textured PEI Plate.** This is the dropdown next to the printer selection. It decides which bed temperature the filament presets use, and it's saved per project, so new projects start from your last choice.
-
-Every 3MF you open afterwards slices with these.
 
 ## Step 6: Run the alignment test
 
 Threads tighten slightly past their designed angle. Bauble Maker compensates automatically. To make it exact for your printer and spool:
 
 1. In Bauble Maker, **Text alignment → Download alignment test**.
-2. Open it in the slicer (it uses the same presets) and print. It's two short rims and a coupler.
+2. Open it in the slicer (same presets) and print. It's two short rims and a coupler.
 3. Screw the coupler into the bottom rim, then the top rim on hand-tight.
 4. Enter the number the arrow points at, then **Apply**.
 
@@ -101,32 +199,9 @@ The correction is stored in your browser in mm of thread, so it holds across siz
 1. In Bauble Maker: set the diameter, text and filaments, then **Download 3MF**.
 2. Open the 3MF in the slicer (drag it in, or *File → Import → Import 3MF/STL…*). If asked, load it as one object with multiple parts.
 3. Check the object list: each object expands to parts named `F1 - …` to `F4 - …`, already set to those filaments.
-4. Check the plate type reads **Textured PEI Plate**, then **Slice**. Check the prime tower sits in the empty back-left corner.
+4. Check the plate type reads **Textured PEI Plate** and the process reads **Bauble Silk Smooth 0.12mm**, then **Slice**. Check the prime tower sits in the empty back-left corner.
 5. **Print.** Halves print rim-down, the coupler standing up. No supports, no brim.
-6. **Remove** once the bed is below about 35 °C. Silk PLA releases from textured PEI as it cools, and flexing the plate pops the halves off. Don't pry at the rims; they're the mating faces.
-
----
-
-## What the preset sets
-
-| Area | Setting | Value |
-|---|---|---|
-| Quality | Layer height / first layer | 0.12 / 0.20 mm |
-| Walls | Wall loops / generator | 6 / Arachne |
-| | Wall order / precise outer wall | Inner then outer / on |
-| Shells | Top / bottom layers | 6 / 5 |
-| Infill | Density / pattern | 15 % / gyroid (only the thread ring has any) |
-| Speed | Outer wall / inner wall | 40 / 80 mm/s |
-| | Infill, solid infill | 100 mm/s |
-| | Overhangs 25 / 50 / 75 / 100 % | 40 / 25 / 10 / 10 mm/s |
-| Acceleration | Outer wall / inner / default / travel | 1000 / 2500 / 3000 / 6000 mm/s² |
-| Seam | Position / type | Back / scarf joint, conditional, 10 steps, wipe on loops |
-| Travel | Avoid crossing walls | On |
-| First layer | Elephant-foot compensation | 0.15 mm |
-| Adhesion | Brim / supports | Off / off |
-| Multicolour | Prime tower / width / prime volume | On / 35 mm / 45 mm³ |
-
-Base: OrcaSlicer's `0.16mm High Quality @Anycubic Kobra X`, with the values above changed.
+6. **Remove** once the bed is below about 35 °C: flex the plate and the halves pop off. Don't pry at the rims; they're the mating faces.
 
 ---
 
@@ -134,15 +209,15 @@ Base: OrcaSlicer's `0.16mm High Quality @Anycubic Kobra X`, with the values abov
 
 | Symptom | Fix |
 |---|---|
-| "0 configs imported" | You have an old copy of the preset. Download it again from Bauble Maker or `profiles/`. Older copies lacked the `version` field that Anycubic Slicer Next requires. |
-| Preset doesn't appear after import | Make sure a Kobra X printer is selected, then re-import. If it's still missing, restart the slicer. |
+| A setting from step 2 isn't visible | Turn on the Advanced / Expert view ([step 1](#step-1-show-all-settings)). Labels can differ slightly between versions: look in the same tab and group. |
+| Process resets after picking another printer | The preset belongs to the Kobra X. Reselect the Kobra X 0.4 nozzle printer. |
 | All parts come in as filament 1 | Your slicer build ignored the embedded assignment. Set each part to the number its name starts with (`F2 - …` → filament 2). |
 | Slicer asks to load as a single object | Answer **Yes**. Each half is one object with several parts. |
 | Prime tower overlaps a part | Drag the tower into the empty back-left area, or download the parts separately. |
-| Pale lettering looks pink or tinted | Open **Flushing volumes** (next to the filament list) and raise the value for that colour change, or raise the multiplier to 1.2. |
 | Halves lift at the rim edge | Clean the plate with isopropyl alcohol or soap and water; finger grease is the usual cause. If it persists, set the first layer nozzle to 235 °C. |
-| Parts stuck after cooling | Flex the plate. If it still won't release, the first layer is squished too hard: check the Z offset. |
-| Seam between halves shows a fine gap | Expected. Rims printed on textured PEI carry the plate texture, about 0.1 mm. The outer chamfer turns it into a neat groove line. |
+| Parts stuck after cooling | Flex the plate. If they still won't release, the first layer is squished too hard: check the Z offset. |
+| Seam between halves shows a fine gap | Expected. Rims printed on textured PEI carry the plate texture, about 0.1 mm, and the outer chamfer turns it into a neat groove line. |
+| Pale lettering looks pink or tinted | Open **Flushing volumes** (next to the filament list) and raise the value for that colour change, or raise the multiplier to 1.2. |
 | Matte streaks, dull patches | Too fast or too cold for that spool. Try 225 °C and check its flow calibration. |
 | Stringing inside the threads | Dry the spool. Pick strings out with a craft knife before the first close. |
 | Thread too tight / too loose | Bauble Maker → *Thread fit* → Snug / Loose. Re-run the alignment test after changing it. |
@@ -153,4 +228,4 @@ Base: OrcaSlicer's `0.16mm High Quality @Anycubic Kobra X`, with the values abov
 
 - Don't sand silk; it removes the shine.
 - A brief pass with a heat gun at a distance clears wisps.
-- Rim faces carry the textured PEI pattern. They're hidden when closed, so leave them; sanding them makes the seam gap bigger.
+- Rim faces carry the textured PEI pattern. They're hidden when closed, so leave them; sanding makes the seam gap bigger.

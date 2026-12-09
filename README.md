@@ -9,7 +9,7 @@ Browser app that generates printable, screw-together hollow Christmas baubles wi
 - Lettering in 14 fonts (8 with Cyrillic), each placed anywhere on either half.
 - Lettering lines up across the seam when closed: the top thread is pre-rotated to cancel the tightening overshoot, and a one-time alignment test print (two rims + coupler with a degree scale) lets you dial it in for your printer and spool.
 - 4 filament slots. Every coloured piece is a separate part named `F1`–`F4` in the 3MF.
-- Tuned for silk PLA on an Anycubic Kobra X (260 mm bed, 0.4 nozzle); the plate layout keeps the slicer's default prime-tower spot (back-left) clear, and each 3MF carries its per-part filament assignment for OrcaSlicer / Anycubic Slicer Next. A surface-first slicer preset (0.12 mm, solid 6-wall shell, scarf seam at the back) is in `profiles/`.
+- Tuned for silk PLA on an Anycubic Kobra X (260 mm bed, 0.4 nozzle); the plate layout keeps the slicer's default prime-tower spot (back-left) clear, and each 3MF carries its per-part filament assignment for OrcaSlicer / Anycubic Slicer Next. SLICER-SETUP.md has every setting for a surface-first process preset (0.12 mm, solid 6-wall shell, scarf seam at the back).
 
 **Slicer setup (one time):** see [SLICER-SETUP.md](SLICER-SETUP.md).
 
@@ -22,7 +22,7 @@ Browser app that generates printable, screw-together hollow Christmas baubles wi
 | `src/template.html` | UI, viewer (three.js), downloads |
 | `src/build.cjs` | Inlines `geom.js` and the fonts into `index.html` |
 | `fonts/` | WOFF files from Fontsource |
-| `profiles/` | Slicer process preset for silk PLA on the Kobra X (OrcaSlicer / Anycubic Slicer Next). Import via File → Import → Import Configs. |
+| `profiles/` | Process preset JSON for OrcaSlicer. Anycubic Slicer Next won't import it, so there you create the preset by hand: see SLICER-SETUP.md. |
 
 ## Rebuild
 
