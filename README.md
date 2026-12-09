@@ -1,0 +1,33 @@
+# Bauble Maker
+
+Browser app that generates printable, screw-together hollow Christmas baubles with raised lettering, and exports a 3MF.
+
+**Live:** https://ttsvetkoff.github.io/bauble-maker/
+
+- Set the diameter (50–115 mm). Wall, thread, coupler, cap and loop are sized automatically.
+- Two halves with internal threads, joined by a hidden threaded coupler ring. Both halves print rim-down, no supports.
+- Lettering in 14 fonts (8 with Cyrillic), each placed anywhere on either half.
+- 4 filament slots. Every coloured piece is a separate part named `F1`–`F4` in the 3MF.
+- Tuned for silk PLA on an Anycubic Kobra X (260 mm bed, 0.4 nozzle); the plate layout leaves the back-right corner free for the prime tower.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `index.html` | Built app, served by GitHub Pages. Generated: don't edit by hand. |
+| `src/geom.js` | Geometry engine: revolve profiles, threads, text extrusion, 3MF writer |
+| `src/template.html` | UI, viewer (three.js), downloads |
+| `src/build.cjs` | Inlines `geom.js` and the fonts into `index.html` |
+| `fonts/` | WOFF files from Fontsource |
+
+## Rebuild
+
+```sh
+node src/build.cjs
+```
+
+No dependencies for the build. The page loads three.js, opentype.js, clipper-lib, earcut and fflate from jsDelivr at runtime.
+
+## Fonts
+
+Lobster, Pacifico, Great Vibes, Mountains of Christmas, Berkshire Swash, Cinzel Decorative, Dancing Script, Kaushan Script, Marck Script, Caveat, Comfortaa, Fredoka, Rubik, Russo One. All are licensed under the SIL Open Font License 1.1, via [Fontsource](https://fontsource.org).

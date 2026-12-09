@@ -1,0 +1,432 @@
+/* Bauble geometry engine: pure JS, no three.js. Needs globals earcut + ClipperLib. */
+(function (root) {
+  'use strict';
+  const TAU = Math.PI * 2;
+
+  // ---------- auto-sizing: diameter in, everything else out (silk PLA, 0.4 nozzle) ----------
+  const FIT = { snug: 0.35, standard: 0.45, loose: 0.55 };
+  const snap = (v, s) => Math.round(v / s) * s;
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  function auto(S) {
+    const D = clamp(S.D, 50, 115);
+    const t = D <= 60 ? 2.0 : D <= 95 ? 2.4 : 2.8;                 // whole nozzle lines: 5 / 6 / 7
+    const pitch = D <= 60 ? 3.0 : D <= 95 ? 3.5 : 4.0;
+    const depth = pitch === 3.0 ? 1.0 : pitch === 3.5 ? 1.1 : 1.25;
+    const L = clamp(snap(D * 0.11, 0.5), 6, 12);                     // 2 to 3 turns
+    const tc = D <= 60 ? 1.6 : D <= 95 ? 2.0 : 2.4;
+    return {
+      D, t, pitch, depth, L, tc, clear: FIT[S.fit] || FIT.standard,
+      hanger: S.hanger !== false,
+      capR: clamp(snap(D * 0.075, 0.5), 4.5, 8), capH: clamp(snap(D * 0.05, 0.5), 3, 6),
+      loopTube: D <= 60 ? 1.6 : D <= 95 ? 1.8 : 2.0, loopMaj: D <= 60 ? 4.2 : D <= 95 ? 4.6 : 5.4,
+      slots: S.slots
+    };
+  }
+
+  // ---------- derived dimensions ----------
+  function derive(P) {
+    const R = P.D / 2, Ri = R - P.t;
+    const h = P.depth, c = P.clear, L = P.L, p = P.pitch;
+    const rFmax = Math.sqrt(R * R - L * L) - P.t;
+    const rRoot = rFmax - h - c;
+    const rb = rRoot - P.tc;
+    const rLip = rRoot - 0.8;
+    const zl = L + 0.3 + (rFmax - rLip);
+    const seat = L + h + c;                 // where the coupler end stops
+    const Hc = 2 * seat - 1.0;              // coupler height
+    const fade = h + 1.5;
+    const errors = [];
+    if (p < 2 * h + 0.6) errors.push('Pitch is too small for that thread depth (need pitch ≥ 2×depth + 0.6).');
+    if (Ri <= 0) errors.push('Wall is thicker than the radius.');
+    const ledge = Ri * Ri - zl * zl > 0 ? Math.sqrt(Ri * Ri - zl * zl) - rLip : -1;
+    if (ledge < 0.6) errors.push('Thread is too long for this diameter. Shorten the thread or make the bauble bigger.');
+    if (P.hanger && Math.sqrt(R * R - P.capR * P.capR) - Ri < 0.4) errors.push('Cap is too wide for this wall. Make the cap smaller or the wall thicker.');
+    if (rb < 5) errors.push('Opening would be tiny. Make the bauble bigger or the walls thinner.');
+    return { R, Ri, h, c, L, p, rFmax, rRoot, rb, rLip, zl, seat, Hc, fade, errors };
+  }
+
+  // trapezoid thread profile, 45° flanks. 0 = root, 1 = crest
+  function prof(u, p, h) {
+    const w = (p - 2 * h) / 2;
+    const s = (u - Math.floor(u)) * p;
+    if (s < w) return 0;
+    if (s < w + h) return (s - w) / h;
+    if (s < 2 * w + h) return 1;
+    return 1 - (s - 2 * w - h) / h;
+  }
+
+  // ---------- revolve a closed (r,z) profile; r may depend on theta ----------
+  // rows: [{r:number|fn(theta), z:number}] ; r===0 means on axis
+  function revolve(rows, N) {
+    const pos = [], idx = [], ring = [];
+    for (const row of rows) {
+      const axis = typeof row.r === 'number' && row.r === 0;
+      if (axis) { ring.push({ axis: true, i: pos.length / 3 }); pos.push(0, 0, row.z); continue; }
+      const start = pos.length / 3;
+      for (let j = 0; j < N; j++) {
+        const th = (j / N) * TAU;
+        const r = typeof row.r === 'function' ? row.r(th) : row.r;
+        pos.push(r * Math.cos(th), r * Math.sin(th), row.z);
+      }
+      ring.push({ axis: false, i: start });
+    }
+    const M = ring.length;
+    for (let k = 0; k < M; k++) {
+      const A = ring[k], B = ring[(k + 1) % M];
+      if (A.axis && B.axis) continue;
+      for (let j = 0; j < N; j++) {
+        const j2 = (j + 1) % N;
+        if (A.axis) idx.push(A.i, B.i + j2, B.i + j);
+        else if (B.axis) idx.push(A.i + j, A.i + j2, B.i);
+        else {
+          const a = A.i + j, b = A.i + j2, c = B.i + j2, d = B.i + j;
+          idx.push(a, b, c, a, c, d);
+        }
+      }
+    }
+    return orient({ pos, idx });
+  }
+
+  function signedVolume(m) {
+    const p = m.pos, t = m.idx; let v = 0;
+    for (let i = 0; i < t.length; i += 3) {
+      const a = t[i] * 3, b = t[i + 1] * 3, c = t[i + 2] * 3;
+      v += p[a] * (p[b + 1] * p[c + 2] - p[b + 2] * p[c + 1])
+         - p[a + 1] * (p[b] * p[c + 2] - p[b + 2] * p[c])
+         + p[a + 2] * (p[b] * p[c + 1] - p[b + 1] * p[c]);
+    }
+    return v / 6;
+  }
+  function orient(m) {
+    if (signedVolume(m) < 0) for (let i = 0; i < m.idx.length; i += 3) { const t = m.idx[i + 1]; m.idx[i + 1] = m.idx[i + 2]; m.idx[i + 2] = t; }
+    return m;
+  }
+  function merge(list) {
+    const pos = [], idx = [];
+    for (const m of list) { const o = pos.length / 3; for (const v of m.pos) pos.push(v); for (const i of m.idx) idx.push(i + o); }
+    return { pos, idx };
+  }
+  function transform(m, fn) {
+    const p = m.pos.slice();
+    for (let i = 0; i < p.length; i += 3) { const r = fn(p[i], p[i + 1], p[i + 2]); p[i] = r[0]; p[i + 1] = r[1]; p[i + 2] = r[2]; }
+    return { pos: p, idx: m.idx.slice() };
+  }
+  function bounds(m) {
+    const b = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < m.pos.length; i += 3) for (let k = 0; k < 3; k++) { b[k] = Math.min(b[k], m.pos[i + k]); b[k + 3] = Math.max(b[k + 3], m.pos[i + k]); }
+    return b;
+  }
+
+  function steps(a, b, maxStep) { const n = Math.max(1, Math.ceil(Math.abs(b - a) / maxStep)); const out = []; for (let i = 0; i <= n; i++) out.push(a + (b - a) * i / n); return out; }
+
+  // ---------- half shell (sign = +1 top, -1 bottom) ----------
+  function half(P, d, sign, opts) {
+    const { R, Ri, L, h, c, p, rFmax, rRoot, rLip, zl } = d;
+    const dz = opts.dz, dA = opts.dA;
+    const rows = [];
+    const fem = (z) => (th) => rRoot + c + h * prof(z / p - th / TAU, p, h);
+    // outer sphere from equator to the pole (cap / tip are separate parts)
+    const ch = 0.45; // small 45° chamfer on the outer rim: hides first-layer squish, gives a neat seam
+    rows.push({ r: R - ch, z: 0 });
+    for (const f of steps(Math.asin(ch / R), Math.PI / 2, dA)) { if (f > Math.PI / 2 - 1e-6) break; rows.push({ r: R * Math.cos(f), z: R * Math.sin(f) }); }
+    rows.push({ r: 0, z: R });
+    // inner sphere from pole down to ledge
+    const phiL = Math.asin(zl / Ri);
+    rows.push({ r: 0, z: Ri });
+    for (const f of steps(Math.PI / 2, phiL, dA)) { if (f > Math.PI / 2 - 1e-6) continue; rows.push({ r: Ri * Math.cos(f), z: Ri * Math.sin(f) }); }
+    rows.push({ r: rLip, z: zl }, { r: rFmax, z: L + 0.3 });
+    // female thread rows, from L down to 0
+    // lead-in chamfer at the mouth so the coupler starts easily even with first-layer squish
+    for (const z of steps(L, 0, dz)) { const f = fem(sign * z), lead = rFmax + 0.45 - z; rows.push({ r: z < 0.45 ? (th) => Math.max(f(th), lead) : f, z }); }
+    // rim closes back to (R,0) = first row
+    const m = revolve(rows.map(r => ({ r: r.r, z: sign * r.z })), opts.N);
+    return m;
+  }
+
+  // cap (top) or pointed tip (bottom), sunk into the wall so it fuses with the shell
+  function tipPiece(P, d, kind, opts) {
+    const { R, Ri } = d;
+    const rt = kind === 'cap' ? P.capR : 5;
+    const z0 = Math.sqrt(R * R - rt * rt), zb = (Ri + z0) / 2;
+    let rows;
+    if (kind === 'cap') { const top = z0 + P.capH; rows = [{ r: 0, z: zb }, { r: rt, z: zb }, { r: rt, z: top - 0.6 }, { r: rt - 0.6, z: top }, { r: 0, z: top }]; }
+    else rows = [{ r: 0, z: zb }, { r: rt, z: zb }, { r: rt, z: z0 }, { r: rt * 0.55, z: z0 + 4 }, { r: 0, z: z0 + 9 }];
+    const m = revolve(rows, opts.N);
+    return kind === 'cap' ? m : orient(transform(m, (x, y, z) => [x, y, -z]));
+  }
+
+  function coupler(P, d, opts) {
+    const { rRoot, rb, h, p, seat, Hc, fade } = d;
+    const zb = -seat, zt = zb + Hc;
+    const male = (z) => { const f = Math.min(1, (z - zb) / fade, (zt - z) / fade); return (th) => rRoot + h * Math.max(0, f) * prof(z / p - th / TAU, p, h); };
+    const rows = [{ r: rb, z: zb }, { r: rb, z: zt }, { r: rRoot - 0.5, z: zt }];
+    for (const z of steps(zt - 0.5, zb + 0.5, opts.dz)) rows.push({ r: male(z), z });
+    rows.push({ r: rRoot - 0.5, z: zb });
+    return revolve(rows, opts.N);
+  }
+
+  function torus(cx, cy, cz, Rmaj, rmin, nu, nv) {
+    const pos = [], idx = [];
+    for (let i = 0; i < nu; i++) {
+      const u = i / nu * TAU, cu = Math.cos(u), su = Math.sin(u);
+      for (let j = 0; j < nv; j++) {
+        const v = j / nv * TAU;
+        const rr = Rmaj + rmin * Math.cos(v);
+        pos.push(cx + rmin * Math.sin(v), cy + rr * cu, cz + rr * su);
+      }
+    }
+    for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
+      const a = i * nv + j, b = ((i + 1) % nu) * nv + j, c = ((i + 1) % nu) * nv + (j + 1) % nv, e = i * nv + (j + 1) % nv;
+      idx.push(a, b, c, a, c, e);
+    }
+    return orient({ pos, idx });
+  }
+
+  // ---------- text ----------
+  function flattenPath(cmds, tol) {
+    const out = []; let cur = null, x = 0, y = 0;
+    const seg = (x0, y0, x1, y1) => Math.max(2, Math.min(24, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / tol)));
+    for (const c of cmds) {
+      if (c.type === 'M') { if (cur && cur.length > 2) out.push(cur); cur = [[c.x, -c.y]]; x = c.x; y = c.y; }
+      else if (c.type === 'L') { cur.push([c.x, -c.y]); x = c.x; y = c.y; }
+      else if (c.type === 'Q') {
+        const n = seg(x, y, c.x, c.y);
+        for (let i = 1; i <= n; i++) { const t = i / n, a = (1 - t) * (1 - t), b = 2 * (1 - t) * t, e = t * t; cur.push([a * x + b * c.x1 + e * c.x, -(a * y + b * c.y1 + e * c.y)]); }
+        x = c.x; y = c.y;
+      } else if (c.type === 'C') {
+        const n = seg(x, y, c.x, c.y) + 2;
+        for (let i = 1; i <= n; i++) { const t = i / n, a = (1 - t) ** 3, b = 3 * (1 - t) ** 2 * t, e = 3 * (1 - t) * t * t, f = t ** 3; cur.push([a * x + b * c.x1 + e * c.x2 + f * c.x, -(a * y + b * c.y1 + e * c.y2 + f * c.y)]); }
+        x = c.x; y = c.y;
+      } else if (c.type === 'Z') { if (cur && cur.length > 2) out.push(cur); cur = null; }
+    }
+    if (cur && cur.length > 2) out.push(cur);
+    return out;
+  }
+
+  // returns flat 2D outline contours (mm) of the text, centered at 0,0
+  function layoutText(item, fontSet) {
+    const lines = String(item.text || '').split('\n');
+    const size = item.size, gap = size * (item.lineGap || 1.1);
+    const contours = []; let missing = new Set();
+    const lineData = [];
+    lines.forEach((line, li) => {
+      let x = 0, prev = null, prevFont = null; const cs = [];
+      for (const ch of Array.from(line)) {
+        const font = fontSet.find(f => f.charToGlyphIndex(ch) > 0) || null;
+        if (!font) { if (ch.trim()) missing.add(ch); x += size * 0.3; prev = null; continue; }
+        const g = font.charToGlyph(ch), sc = size / font.unitsPerEm;
+        if (prev && prevFont === font) x += font.getKerningValue(prev, g) * sc;
+        const path = g.getPath(x, 0, size);
+        for (const c of flattenPath(path.commands, 0.25)) cs.push(c);
+        x += g.advanceWidth * sc + (item.spacing || 0);
+        prev = g; prevFont = font;
+      }
+      lineData.push({ cs, w: x - (item.spacing || 0), y: -li * gap });
+    });
+    let maxW = 0;
+    for (const l of lineData) {
+      maxW = Math.max(maxW, l.w);
+      for (const c of l.cs) contours.push(c.map(([px, py]) => [px - l.w / 2, py + l.y]));
+    }
+    // vertical centering on actual ink
+    let y0 = Infinity, y1 = -Infinity;
+    for (const c of contours) for (const q of c) { y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }
+    const cy = isFinite(y0) ? (y0 + y1) / 2 : 0;
+    for (const c of contours) for (const q of c) q[1] -= cy;
+    return { contours, width: maxW, height: isFinite(y0) ? y1 - y0 : 0, missing: [...missing] };
+  }
+
+  function cleanPolys(contours, bold) {
+    const CL = root.ClipperLib, S = 1000;
+    const paths = contours.map(c => c.map(([x, y]) => ({ X: Math.round(x * S), Y: Math.round(y * S) })));
+    const cp = new CL.Clipper();
+    cp.AddPaths(paths, CL.PolyType.ptSubject, true);
+    const uni = new CL.Paths();
+    cp.Execute(CL.ClipType.ctUnion, uni, CL.PolyFillType.pftNonZero, CL.PolyFillType.pftNonZero);
+    const tree = new CL.PolyTree();
+    const off = new CL.ClipperOffset(2, 0.02 * S);
+    off.AddPaths(uni, CL.JoinType.jtRound, CL.EndType.etClosedPolygon);
+    off.Execute(tree, bold * S);
+    const polys = [];
+    const walk = (node) => {
+      for (const ch of node.Childs()) {
+        if (!ch.IsHole()) {
+          const holes = ch.Childs().map(hn => hn.Contour());
+          polys.push({ outer: ch.Contour(), holes });
+          for (const hn of ch.Childs()) walk(hn);
+        }
+      }
+    };
+    walk(tree);
+    const area = (r) => { let a = 0; for (let i = 0; i < r.length; i++) { const p = r[i], q = r[(i + 1) % r.length]; a += p[0] * q[1] - q[0] * p[1]; } return a / 2; };
+    const conv = (r) => r.map(p => [p.X / S, p.Y / S]);
+    return polys.map(pl => {
+      let o = conv(pl.outer); if (area(o) < 0) o.reverse();
+      const hs = pl.holes.map(conv).map(hh => { if (area(hh) > 0) hh.reverse(); return hh; });
+      return { outer: o, holes: hs };
+    }).filter(pl => Math.abs(area(pl.outer)) > 0.05);
+  }
+
+  function densify(ring, maxLen) {
+    const out = [];
+    for (let i = 0; i < ring.length; i++) {
+      const a = ring[i], b = ring[(i + 1) % ring.length];
+      const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / maxLen));
+      for (let k = 0; k < n; k++) out.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]);
+    }
+    return out;
+  }
+
+  function extrude(polys, z0, z1) {
+    const pos = [], idx = [];
+    for (const pl of polys) {
+      const rings = [densify(pl.outer, 0.8), ...pl.holes.map(h => densify(h, 0.8))];
+      const flat = [], holeIdx = []; let n = 0;
+      rings.forEach((r, i) => { if (i) holeIdx.push(n); for (const q of r) { flat.push(q[0], q[1]); n++; } });
+      const tris = root.earcut(flat, holeIdx.length ? holeIdx : null, 2);
+      const base = pos.length / 3;
+      for (let i = 0; i < n; i++) pos.push(flat[2 * i], flat[2 * i + 1], z0);
+      for (let i = 0; i < n; i++) pos.push(flat[2 * i], flat[2 * i + 1], z1);
+      for (let i = 0; i < tris.length; i += 3) {
+        const a = tris[i], b = tris[i + 1], c = tris[i + 2];
+        const cr = (flat[2 * b] - flat[2 * a]) * (flat[2 * c + 1] - flat[2 * a + 1]) - (flat[2 * b + 1] - flat[2 * a + 1]) * (flat[2 * c] - flat[2 * a]);
+        if (cr >= 0) { idx.push(base + n + a, base + n + b, base + n + c, base + a, base + c, base + b); }
+        else { idx.push(base + n + a, base + n + c, base + n + b, base + a, base + b, base + c); }
+      }
+      let off = 0;
+      for (const r of rings) {
+        for (let i = 0; i < r.length; i++) {
+          const a = base + off + i, b = base + off + (i + 1) % r.length;
+          idx.push(a, b, b + n, a, b + n, a + n);
+        }
+        off += r.length;
+      }
+    }
+    return { pos, idx };
+  }
+
+  // wrap flat text onto the sphere. returns {mesh, info}
+  function textMesh(item, fontSet, P, d) {
+    const lay = layoutText(item, fontSet);
+    const info = { missing: lay.missing, warn: [] };
+    if (!lay.contours.length) return { mesh: null, info };
+    const polys = cleanPolys(lay.contours, item.bold || 0);
+    const sink = Math.min(0.6, P.t * 0.4);
+    const flat = extrude(polys, -sink, item.depth);
+    const R = d.R, sign = item.half === 'bottom' ? -1 : 1;
+    const phi0 = sign * item.lat * Math.PI / 180, lam0 = item.angle * Math.PI / 180;
+    const cph = Math.cos(phi0);
+    const mesh = transform(flat, (x, y, z) => {
+      const ph = phi0 + y / R, la = lam0 + x / (R * cph), rr = R + z;
+      return [rr * Math.cos(ph) * Math.cos(la), rr * Math.cos(ph) * Math.sin(la), rr * Math.sin(ph)];
+    });
+    // placement checks
+    const spanDeg = (lay.width + 2 * (item.bold || 0)) / (R * cph) * 180 / Math.PI;
+    if (spanDeg > 340) info.warn.push('wraps all the way round — shrink the size or the text');
+    const yHalf = lay.height / 2 + (item.bold || 0);
+    const phLo = item.lat * Math.PI / 180 - yHalf / R, phHi = item.lat * Math.PI / 180 + yHalf / R;
+    if (phLo < 1.0 / R) info.warn.push('crosses the seam — move it further from the seam');
+    const tipR = sign > 0 && P.hanger ? P.capR : 0;
+    const phTip = tipR ? Math.acos(tipR / R) : Math.PI / 2;
+    if (phHi > phTip - 0.02) info.warn.push('runs too close to the ' + (sign > 0 ? 'cap' : 'bottom') + ' — move it toward the seam');
+    info.span = spanDeg;
+    return { mesh, info };
+  }
+
+  // ---------- assemble everything ----------
+  // parts: [{half:'top'|'bottom'|'coupler', name, mesh, slot}]
+  function build(P, texts, fontSets, quality) {
+    const d = derive(P);
+    if (d.errors.length) return { d, errors: d.errors };
+    const opts = quality === 'export' ? { N: 200, dz: 0.08, dA: 1.5 * Math.PI / 180 } : { N: 112, dz: 0.16, dA: 3 * Math.PI / 180 };
+    const sl = Object.assign({ topShell: 1, botShell: 1, cap: 3, coupler: 3 }, P.slots || {});
+    const parts = [
+      { half: 'top', name: 'Top shell', mesh: half(P, d, 1, opts), slot: sl.topShell },
+      { half: 'bottom', name: 'Bottom shell', mesh: half(P, d, -1, opts), slot: sl.botShell },
+      { half: 'coupler', name: 'Coupler', mesh: coupler(P, d, opts), slot: sl.coupler }
+    ];
+    if (P.hanger) {
+      const z0 = Math.sqrt(d.R * d.R - P.capR * P.capR) + P.capH;
+      const tube = P.loopTube || 1.8, maj = P.loopMaj || 4.6;
+      const loop = torus(0, 0, z0 - 1.6 + maj + tube, maj, tube, quality === 'export' ? 64 : 32, quality === 'export' ? 20 : 12);
+      parts.push({ half: 'top', name: 'Cap and loop', mesh: merge([tipPiece(P, d, 'cap', opts), loop]), slot: sl.cap });
+    }
+    const groups = {}, infos = [];
+    texts.forEach((t, i) => {
+      if (!t.text || !t.text.trim()) { infos.push(null); return; }
+      const r = textMesh(t, fontSets[i] || [], P, d);
+      infos.push(r.info);
+      if (!r.mesh) return;
+      const half = t.half === 'bottom' ? 'bottom' : 'top', slot = t.slot || 2, k = half + slot;
+      (groups[k] = groups[k] || { half, slot, list: [] }).list.push(r.mesh);
+    });
+    for (const g of Object.values(groups)) parts.push({ half: g.half, name: (g.half === 'top' ? 'Top' : 'Bottom') + ' lettering', mesh: merge(g.list), slot: g.slot });
+    return { d, errors: [], infos, parts };
+  }
+
+  // ---------- 3MF ----------
+  function fmt(v) { return (Math.round(v * 10000) / 10000).toString(); }
+  function meshXML(id, name, m, pindex) {
+    const out = [`<object id="${id}" type="model" name="${name}" pid="1" pindex="${pindex}"><mesh><vertices>`];
+    const p = m.pos;
+    for (let i = 0; i < p.length; i += 3) out.push(`<vertex x="${fmt(p[i])}" y="${fmt(p[i + 1])}" z="${fmt(p[i + 2])}"/>`);
+    out.push('</vertices><triangles>');
+    const t = m.idx;
+    for (let i = 0; i < t.length; i += 3) out.push(`<triangle v1="${t[i]}" v2="${t[i + 1]}" v3="${t[i + 2]}"/>`);
+    out.push('</triangles></mesh></object>');
+    return out.join('');
+  }
+  const flipX = (x, y, z) => [x, -y, -z];   // 180° about X, keeps handedness
+
+  // groups: [{name, parts:[{name, mesh, slot}], place:[x,y]}] ; colors: 4 hex strings
+  function to3MF(groups, colors, title) {
+    let id = 2; const objs = [], items = [];
+    for (const g of groups) {
+      const ids = [];
+      for (const pt of g.parts) { objs.push(meshXML(id, `F${pt.slot} - ${pt.name}`, pt.mesh, pt.slot - 1)); ids.push(id); id++; }
+      objs.push(`<object id="${id}" type="model" name="${g.name}"><components>${ids.map(i => `<component objectid="${i}"/>`).join('')}</components></object>`);
+      items.push(`<item objectid="${id}" transform="1 0 0 0 1 0 0 0 1 ${fmt(g.place[0])} ${fmt(g.place[1])} 0"/>`);
+      id++;
+    }
+    const mats = `<basematerials id="1">${colors.map((c, i) => `<base name="Filament ${i + 1}" displaycolor="${c.toUpperCase()}FF"/>`).join('')}</basematerials>`;
+    const model = `<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"><metadata name="Title">${title}</metadata><metadata name="Application">Bauble Maker</metadata><resources>${mats}${objs.join('')}</resources><build>${items.join('')}</build></model>`;
+    const ct = '<?xml version="1.0" encoding="UTF-8"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>';
+    const rels = '<?xml version="1.0" encoding="UTF-8"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>';
+    const F = root.fflate;
+    return F.zipSync({ '[Content_Types].xml': F.strToU8(ct), '_rels/.rels': F.strToU8(rels), '3D/3dmodel.model': F.strToU8(model) }, { level: 6 });
+  }
+
+  // print-oriented groups. which: 'all'|'top'|'bottom'|'coupler'
+  function printGroups(res, which) {
+    const d = res.d, R = d.R, cz = d.seat;
+    const pick = (h) => res.parts.filter(p => p.half === h);
+    const order = (a, b) => (a.name.includes('shell') || a.name === 'Coupler' ? -1 : 0) - (b.name.includes('shell') || b.name === 'Coupler' ? -1 : 0);
+    const top = { name: 'Bauble top half', parts: pick('top').sort(order) };
+    const bot = { name: 'Bauble bottom half', parts: pick('bottom').sort(order).map(p => Object.assign({}, p, { mesh: transform(p.mesh, flipX) })) };
+    const cp = { name: 'Thread coupler', parts: pick('coupler').map(p => Object.assign({}, p, { mesh: transform(p.mesh, (x, y, z) => [x, y, z + cz]) })) };
+    const bed = 260, m = 10, gap = 8, C = bed / 2, rc = d.rRoot + d.h;
+    top.place = [m + R, m + R]; bot.place = [m + 3 * R + gap, m + R]; cp.place = [m + rc, m + 2 * R + gap + rc];
+    if (which === 'top') { top.place = [C, C]; return [top]; }
+    if (which === 'bottom') { bot.place = [C, C]; return [bot]; }
+    if (which === 'coupler') { cp.place = [C, C]; return [cp]; }
+    return [top, bot, cp];
+  }
+
+  // does the full set fit a 260 mm bed with room left for the prime tower?
+  function plateFit(d) { const need = 10 + 4 * d.R + 8 + 10; return { fits: need <= 260, need }; }
+
+  // rough count of filament swaps: per layer, (filaments present - 1)
+  function swapEstimate(res, layer) {
+    const spans = [];
+    for (const g of printGroups(res, 'all')) for (const p of g.parts) { const b = bounds(p.mesh); spans.push([b[2], b[5], p.slot]); }
+    const top = Math.max(...spans.map(s => s[1]));
+    let swaps = 0, layers = 0;
+    for (let z = layer / 2; z < top; z += layer) {
+      const k = new Set(spans.filter(s => z >= s[0] && z <= s[1]).map(s => s[2])).size;
+      if (k > 1) { swaps += k - 1; layers++; }
+    }
+    return { swaps, layers, total: Math.ceil(top / layer) };
+  }
+
+  root.BaubleGeom = { auto, FIT, plateFit, swapEstimate, derive, build, to3MF, printGroups, transform, bounds, signedVolume, merge, layoutText };
+})(typeof window !== 'undefined' ? window : globalThis);

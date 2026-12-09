@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bauble Maker</title>
+<meta name="claude:search" content="A 3D generator for printable hollow Christmas baubles that open with a screw thread, so gift cards, wishes or sweets fit inside. Type names or messages, pick a decorative font, place the raised lettering on the ball, preview it in 3D and download a 3MF file for a slicer. Deep pine-green workshop look with a rotating red ornament.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: warm workshop tool, festive but exact.
+   IDEA: an ornament-maker's bench — the bauble sits lit on velvet, the controls are the tag.
+   PICTURE: the live 3D bauble, large, on a deep pine stage.
+   COLOUR and TYPE: pine green field, cranberry ornament, gold accent; Outfit for UI, Mountains of Christmas for the name.
+   LAYOUT: stage left/top, settings column right/below; stage stays in view while editing. */
+:root{color-scheme:light dark;--bg:light-dark(#f6f7f4,#0b1d17);--ink:light-dark(#12302a,#e9f0ea);--mute:light-dark(#55706a,#9fb5ac);--card:light-dark(#ffffff,#112a22);--line:light-dark(#dbe3dd,#1f3d33);--red:#b3122e;--gold:#d9a93a;--pine:#0f3b2e;--field:light-dark(#eef2ee,#0d241d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Outfit,system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;padding:14px max(2.5vw,16px) 10px}
+.top h1{margin:0;font:700 34px/1.05 "BM-moc",Outfit,serif;color:var(--red)}
+:root:not([data-theme=light]) .top h1{color:light-dark(var(--red),#f0c75e)}
+.top p{margin:0;color:var(--mute);max-width:62ch}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:0;border-top:1px solid var(--line)}
+.stage{position:sticky;top:0;height:calc(100vh - 70px);min-height:420px;background:radial-gradient(120% 90% at 50% 35%,#1d5443 0%,#0f3b2e 45%,#08201a 100%);overflow:hidden}
+.stage canvas{position:absolute;inset:0;width:100%!important;height:100%!important;display:block;touch-action:none}
+.load{position:absolute;inset:0;display:grid;place-items:center;color:#cfe3d8;font-size:15px}
+.views{position:absolute;left:12px;top:12px;display:flex;flex-wrap:wrap;gap:4px;background:rgba(5,20,15,.55);backdrop-filter:blur(6px);padding:4px;border-radius:12px}
+.views button{border:0;background:none;color:#d7e8df;padding:8px 12px;border-radius:9px;cursor:pointer;min-height:38px}
+.views button[aria-pressed=true]{background:#f3efe2;color:#0f3b2e;font-weight:600}
+.chips{position:absolute;left:12px;right:12px;bottom:12px;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none}
+.chips span{background:rgba(5,20,15,.6);color:#e8f2ec;padding:5px 10px;border-radius:999px;font-size:13px;white-space:nowrap}
+.chips b{color:#f0c75e;font-weight:600}
+.hint{position:absolute;right:12px;top:16px;color:#a9c7b9;font-size:13px}
+@media(max-width:900px){.app{grid-template-columns:minmax(0,1fr)}.stage{position:relative;height:62vh}}
+@media(max-width:600px){.hint{display:none}.top h1{font-size:30px}}
+</style>
+<header class="top"><h1>Bauble Maker</h1><p>Hollow screw-together Christmas baubles with your own lettering. Tweak, preview, download a 3MF.</p></header>
+<main class="app">
+<section class="stage" id="stage" aria-label="3D preview">
+  <div class="load" id="load">Loading the 3D workshop…</div>
+  <div class="views" role="group" aria-label="View">
+    <button data-v="assembled" aria-pressed="true">Closed</button>
+    <button data-v="open" aria-pressed="false">Opened</button>
+    <button data-v="cut" aria-pressed="false">Cutaway</button>
+    <button data-v="plate" aria-pressed="false">Print plate</button>
+  </div>
+  <div class="hint">Drag to turn · scroll to zoom</div>
+  <div class="chips" id="chips"></div>
+</section>
+<style>
+.panel{padding:6px 18px 40px;border-left:1px solid var(--line)}
+.panel h2{font-size:13px;font-weight:600;color:var(--mute);margin:22px 0 10px;display:flex;justify-content:space-between;align-items:center}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px}
+.row{display:grid;grid-template-columns:8.2em minmax(0,1fr) 3.6em;align-items:center;gap:8px;margin:7px 0}
+.row label{font-size:14px}
+.row output{text-align:right;font-variant-numeric:tabular-nums;font-size:14px;white-space:nowrap}
+input[type=range]{width:100%;accent-color:var(--red);height:28px}
+textarea{width:100%;resize:vertical;min-height:46px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--field);font-size:16px}
+textarea:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.fonts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:8px 0}
+.fonts button{border:1px solid var(--line);background:var(--field);border-radius:9px;padding:6px 4px;min-height:44px;cursor:pointer;font-size:17px;line-height:1.1;position:relative;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.fonts button[aria-pressed=true]{border-color:var(--red);box-shadow:inset 0 0 0 1px var(--red);background:light-dark(#fff1f3,#2a1418)}
+.fonts button i{position:absolute;right:3px;top:1px;font:500 9px Outfit,sans-serif;font-style:normal;color:var(--mute)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:none;padding:7px 12px;min-height:36px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--pine);color:#fff}
+.tools{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:6px}
+.ghost{border:1px solid var(--line);background:none;border-radius:10px;padding:7px 12px;min-height:38px;cursor:pointer}
+.warn{color:light-dark(#9a1028,#ff9aa8);font-size:13px;margin:6px 0 0}
+.tog{display:flex;align-items:center;gap:10px;margin:8px 0;font-size:14px;min-height:32px}
+.tog input{width:20px;height:20px;accent-color:var(--red)}
+.swatches{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;font-size:13px;margin-bottom:6px}
+.swatches label{display:flex;flex-direction:column;align-items:center;gap:4px;color:var(--mute)}
+.fil{display:inline-flex;gap:4px}
+.fil button{width:36px;height:36px;border-radius:50%;border:2px solid var(--line);cursor:pointer;font:600 12px Outfit,sans-serif;display:grid;place-items:center;padding:0}
+.fil button[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--ink)}
+.asg{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0;font-size:14px;flex-wrap:wrap}
+.swatches input{width:100%;height:36px;border:1px solid var(--line);border-radius:10px;padding:0;background:none;cursor:pointer}
+.dl{display:grid;gap:8px}
+.big{background:var(--red);color:#fff;border:0;border-radius:12px;padding:13px 16px;font-weight:600;font-size:16px;cursor:pointer;min-height:48px}
+.big:disabled{opacity:.55;cursor:progress}
+.parts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.status{font-size:13px;color:var(--mute);min-height:1.4em}
+details{margin-top:8px}summary{cursor:pointer;font-weight:500;padding:6px 0}
+details li{margin:4px 0}
+.auto{width:100%;border-collapse:collapse;margin-top:8px;font-size:13px}.auto th{text-align:left;font-weight:500;color:var(--mute);padding:4px 8px 4px 0;white-space:nowrap;vertical-align:top}.auto td{padding:4px 0;text-align:right}.auto tr+tr{border-top:1px solid var(--line)}
+.kxl{margin:0 0 4px;font-size:14px}.kxl b{font-weight:600}
+.err{background:light-dark(#fff1f3,#2a1418);border:1px solid var(--red);border-radius:12px;padding:10px 12px;font-size:14px;margin-bottom:10px}
+</style>
+<aside class="panel" id="panel">
+  <h2><span>Lettering</span><button class="ghost" id="addText">Add text</button></h2>
+  <div id="texts"></div>
+
+  <h2><span>Bauble</span><span style="font-weight:400">the rest sizes itself</span></h2>
+  <div class="card" id="baubleCard"></div>
+
+  <h2>Filaments</h2>
+  <div class="card">
+    <div class="swatches" id="swatches"></div>
+    <div id="assign"></div>
+  </div>
+
+  <h2>Tuned for Kobra X · silk PLA</h2>
+  <div class="card kx">
+    <p class="kxl" id="kxStats"></p>
+    <details>
+      <summary>What's tuned in the model</summary>
+      <ul>
+        <li>Walls are always a whole number of 0.4 mm nozzle lines (2.0, 2.4 or 2.8 mm depending on size), so the shell prints as solid walls. That's stronger and shinier than walls with infill.</li>
+        <li>Coarse threads (3–4 mm pitch, 2–3 turns) with 0.45 mm clearance at Standard fit. Silk is a bit springy, so this keeps the threads easy to turn.</li>
+        <li>A lead-in chamfer at each thread mouth and a 0.45 mm chamfer on the outer rim. Both cancel out the bulge from the squashed first layer.</li>
+        <li>A thick hanging loop sunk deep into the cap, scaled with the bauble. Hanging pulls across the layers, and that's where silk is weakest.</li>
+        <li>Lettering thickened by default so strokes are at least two nozzle lines wide.</li>
+        <li>Plate laid out for the 260 × 260 mm bed with the back-right corner left free for the prime tower.</li>
+      </ul>
+    </details>
+    <details>
+      <summary>Anycubic Slicer Next settings</summary>
+      <ul>
+        <li><b>Profile:</b> Kobra X, 0.4 nozzle, your silk PLA preset.</li>
+        <li><b>Layer height 0.16 mm:</b> smoother shine, and the top of the dome closes up more cleanly.</li>
+        <li><b>Wall loops 6</b>, top/bottom shells 5, infill 15% gyroid (only the thread ring gets infill).</li>
+        <li><b>Nozzle 220–225 °C, bed 60 °C.</b> Silk wants a bit more heat to bond its layers.</li>
+        <li><b>Speed:</b> outer wall 60 mm/s, everything else 100 mm/s max. Faster gives matte streaks and weak layers.</li>
+        <li><b>Cooling:</b> fan 80%, overhang fan 100%, because the dome top closes in like a ceiling.</li>
+        <li><b>Seam:</b> Back. <b>Supports:</b> off. <b>Brim:</b> off for the halves, 3 mm on the coupler if it wobbles.</li>
+        <li><b>Prime tower:</b> on, in the empty back-right corner.</li>
+        <li><b>Filaments:</b> in the object list, expand each object and give every part the filament its name starts with (F1–F4).</li>
+        <li><b>Flushing:</b> if pale lettering picks up a pink tint from red, raise the flushing volume for that colour change.</li>
+      </ul>
+    </details>
+  </div>
+
+  <h2>Download</h2>
+  <div class="card dl">
+    <div id="errs"></div>
+    <button class="big" id="dlAll">Download 3MF · all parts</button>
+    <div class="parts">
+      <button class="ghost" data-part="top">Top half</button>
+      <button class="ghost" data-part="bottom">Bottom half</button>
+      <button class="ghost" data-part="coupler">Coupler</button>
+    </div>
+    <div class="status" id="status" role="status"></div>
+    <details>
+      <summary>How to close it</summary>
+      <p>Screw the coupler into the bottom half until it stops, put the gift in, then screw the top half on until the rims meet. Test-print the coupler and one half first. If the fit is tight, raise the clearance by 0.05 mm at a time.</p>
+    </details>
+  </div>
+</aside>
+</main>
+
+<script type="application/json" id="fontdata">/*FONTS*/</script>
+<script src="https://cdn.jsdelivr.net/npm/earcut@2.2.4/dist/earcut.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/clipper-lib@6.4.2/clipper.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/fflate@0.8.2/umd/index.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/opentype.js@1.3.4/dist/opentype.min.js"></script>
+<script>/*GEOM*/</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
+{
+const G = window.BaubleGeom;
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// ---------- fonts ----------
+const FONTDATA = JSON.parse($('#fontdata').textContent);
+const FONTS = FONTDATA.list;
+const b64 = (s) => { const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; };
+const parsed = {};
+function fontSet(id) {
+  if (!parsed[id]) {
+    const f = FONTS.find(x => x.id === id) || FONTS[0];
+    parsed[id] = f.files.map(k => opentype.parse(b64(FONTDATA.data[k])));
+  }
+  return parsed[id];
+}
+for (const f of FONTS) {
+  try { const ff = new FontFace('BM-' + f.id, b64(FONTDATA.data[f.files[0]])); ff.load().then(x => document.fonts.add(x)); } catch (e) {}
+}
+
+// ---------- state ----------
+const DEF = {
+  P: { D: 80, hanger: true, fit: 'standard', slots: { topShell: 1, botShell: 1, cap: 3, coupler: 3 } },
+  texts: [
+    { text: 'Ella', font: 'lobster', size: 16, half: 'top', lat: 26, angle: 0, depth: 1, bold: 0.2, spacing: 0, slot: 2 },
+    { text: 'Merry Christmas', font: 'greatvibes', size: 10, half: 'bottom', lat: 24, angle: 0, depth: 1, bold: 0.3, spacing: 0.3, slot: 4 }
+  ],
+  fil: ['#b3122e', '#f4ead2', '#d9a93a', '#1f6b45']
+};
+let S;
+try { S = JSON.parse(localStorage.getItem('bauble-maker-v4')); } catch (e) {}
+if (!S) { try { const old = JSON.parse(localStorage.getItem('bauble-maker-v3') || localStorage.getItem('bauble-maker-v2') || localStorage.getItem('bauble-maker-v1')); if (old && Array.isArray(old.texts)) S = { P: old.P ? { D: old.P.D, hanger: old.P.hanger, slots: old.P.slots } : {}, texts: old.texts, fil: old.fil }; } catch (e) {} }
+if (!S || !S.P || !Array.isArray(S.texts)) S = structuredClone(DEF);
+S.P = { D: Math.min(115, Math.max(50, +S.P.D || 80)), hanger: S.P.hanger !== false, fit: G.FIT[S.P.fit] ? S.P.fit : 'standard', slots: Object.assign({}, DEF.P.slots, S.P.slots) };
+const AP = () => G.auto(S.P);
+if (!Array.isArray(S.fil) || S.fil.length !== 4) S.fil = DEF.fil.slice();
+S.texts.forEach(t => { if (!(t.slot >= 1 && t.slot <= 4)) t.slot = 2; });
+delete S.colors;
+const persist = () => { try { localStorage.setItem('bauble-maker-v4', JSON.stringify(S)); } catch (e) {} };
+
+// ---------- controls ----------
+const TEXTROWS = [
+  ['size', 'Letter size', 4, 30, 0.5, 'mm'], ['lat', 'From seam', 5, 75, 1, '°'], ['angle', 'Around', 0, 359, 1, '°'],
+  ['depth', 'Raised by', 0.6, 2.5, 0.1, 'mm'], ['bold', 'Thicken', 0, 0.8, 0.05, 'mm'], ['spacing', 'Spacing', -1, 3, 0.1, 'mm']
+];
+const fmtv = (v, u) => (Math.round(v * 100) / 100) + (u === '°' ? '°' : '');
+const rowHTML = (key, label, min, max, step, unit, val, data) =>
+  `<div class="row"><label for="${data}-${key}">${label}</label><input type="range" id="${data}-${key}" data-k="${key}" min="${min}" max="${max}" step="${step}" value="${val}"><output>${fmtv(val, unit)}${unit === 'mm' ? '<small> mm</small>' : ''}</output></div>`;
+
+function renderBauble() {
+  $('#baubleCard').innerHTML =
+    `<div class="row"><label for="p-D">Diameter</label><input type="range" id="p-D" min="50" max="115" step="1" value="${S.P.D}"><output id="p-Dv"></output></div>
+    <label class="tog"><input type="checkbox" id="p-hanger" ${S.P.hanger ? 'checked' : ''}> Cap with hanging loop</label>
+    <div class="asg"><span>Thread fit</span><span class="seg" role="group" aria-label="Thread fit">${['snug', 'standard', 'loose'].map(f => `<button data-fit="${f}" aria-pressed="${S.P.fit === f}">${f[0].toUpperCase() + f.slice(1)}</button>`).join('')}</span></div>
+    <table class="auto"><tbody id="autoTbl"></tbody></table>`;
+  showD();
+}
+function showD() { $('#p-Dv').innerHTML = `${S.P.D}<small> mm</small>`; }
+function renderAuto(P, d) {
+  const rows = [['Radius', `${P.D / 2} mm`], ['Wall', `${P.t} mm (${Math.round(P.t / 0.4)} lines)`], ['Thread', `${P.pitch} mm pitch × ${P.L} mm (${(P.L / P.pitch).toFixed(1)} turns)`],
+    ['Clearance', `${P.clear} mm`], ['Opening', `${(2 * d.rb).toFixed(0)} mm wide`], ['Coupler', `${(2 * (d.rRoot + d.h)).toFixed(0)} × ${d.Hc.toFixed(1)} mm`]];
+  if (P.hanger) rows.push(['Cap', `Ø${P.capR * 2} × ${P.capH} mm, loop ${P.loopTube} mm thick`]);
+  $('#autoTbl').innerHTML = rows.map(r => `<tr><th>${r[0]}</th><td>${r[1]}</td></tr>`).join('');
+}
+let lastD = S.P.D;
+$('#baubleCard').addEventListener('input', (e) => {
+  if (e.target.id !== 'p-D') return;
+  const D = +e.target.value, k = D / lastD; lastD = D; S.P.D = D; showD();
+  S.texts.forEach(t => { t.size = Math.min(30, Math.max(4, Math.round(t.size * k * 2) / 2)); t.spacing = Math.round(t.spacing * k * 10) / 10; });
+  document.querySelectorAll('#texts .card').forEach((card, i) => {
+    for (const key of ['size', 'spacing']) { const el = card.querySelector(`[data-k="${key}"]`); if (el) { el.value = S.texts[i][key]; el.nextElementSibling.innerHTML = fmtv(S.texts[i][key], 'mm') + '<small> mm</small>'; } }
+  });
+  schedule();
+});
+$('#baubleCard').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-fit]'); if (!b) return;
+  S.P.fit = b.dataset.fit; b.parentNode.querySelectorAll('[data-fit]').forEach(x => x.setAttribute('aria-pressed', x === b)); schedule();
+});
+$('#baubleCard').addEventListener('change', (e) => {
+  if (e.target.id === 'p-hanger') { S.P.hanger = e.target.checked; renderFil(); schedule(); }
+});
+
+const filHTML = (cur, label) => `<span class="fil" role="group" aria-label="${label}">${[1, 2, 3, 4].map(n => `<button data-slot="${n}" aria-pressed="${cur === n}" aria-label="Filament ${n}" style="background:${S.fil[n - 1]};color:${lum(S.fil[n - 1]) > 0.55 ? '#111' : '#fff'}">${n}</button>`).join('')}</span>`;
+function lum(h) { const n = parseInt(h.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * (n >> 8 & 255) + 0.114 * (n & 255)) / 255; }
+const ASSIGN = [['topShell', 'Top shell'], ['botShell', 'Bottom shell'], ['cap', 'Cap and loop'], ['coupler', 'Coupler']];
+function renderFil() {
+  $('#swatches').innerHTML = S.fil.map((c, i) => `<label>Filament ${i + 1}<input type="color" data-fi="${i}" value="${c}"></label>`).join('');
+  $('#assign').innerHTML = ASSIGN.filter(a => a[0] !== 'cap' || S.P.hanger).map(([k, l]) => `<div class="asg" data-a="${k}"><span>${l}</span>${filHTML(S.P.slots[k], l + ' filament')}</div>`).join('');
+}
+$('#swatches').addEventListener('input', (e) => {
+  const i = e.target.dataset.fi; if (i == null) return;
+  S.fil[i] = e.target.value; mats[i].color.set(e.target.value); persist();
+  document.querySelectorAll(`[data-slot="${+i + 1}"]`).forEach(b => { b.style.background = S.fil[i]; b.style.color = lum(S.fil[i]) > 0.55 ? '#111' : '#fff'; });
+});
+$('#assign').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-slot]'), row = e.target.closest('[data-a]'); if (!b || !row) return;
+  S.P.slots[row.dataset.a] = +b.dataset.slot;
+  row.querySelectorAll('[data-slot]').forEach(x => x.setAttribute('aria-pressed', x === b)); schedule();
+});
+function renderTexts() {
+  $('#texts').innerHTML = S.texts.map((t, i) => `
+  <div class="card" data-i="${i}">
+    <textarea rows="2" data-f="text" aria-label="Text ${i + 1}" placeholder="Name or message (Enter for a new line)">${esc(t.text)}</textarea>
+    <div class="fonts" role="group" aria-label="Font">${FONTS.map(f => `<button data-font="${f.id}" aria-pressed="${t.font === f.id}" style="font-family:'BM-${f.id}',Outfit" title="${f.name}">${f.sample}${f.cyr ? '<i>Кир</i>' : ''}</button>`).join('')}</div>
+    <div class="tools"><span class="seg" role="group" aria-label="Which half"><button data-half="top" aria-pressed="${t.half === 'top'}">Top half</button><button data-half="bottom" aria-pressed="${t.half === 'bottom'}">Bottom half</button></span>
+    <button class="ghost" data-del aria-label="Remove text ${i + 1}">Remove</button></div>
+    <div class="asg"><span>Filament</span>${filHTML(t.slot, 'Text ' + (i + 1) + ' filament')}</div>
+    ${TEXTROWS.map(r => rowHTML(...r, t[r[0]], 't' + i)).join('')}
+    <p class="warn" data-warn></p>
+  </div>`).join('') || '<p class="status">No lettering. Add some text above.</p>';
+}
+const textsEl = $('#texts');
+textsEl.addEventListener('input', (e) => {
+  const card = e.target.closest('.card'); if (!card) return;
+  const t = S.texts[+card.dataset.i];
+  if (e.target.dataset.f === 'text') { t.text = e.target.value; schedule(); return; }
+  if (e.target.type === 'range') {
+    const k = e.target.dataset.k, def = TEXTROWS.find(r => r[0] === k);
+    t[k] = parseFloat(e.target.value);
+    e.target.nextElementSibling.innerHTML = fmtv(t[k], def[5]) + (def[5] === 'mm' ? '<small> mm</small>' : '');
+    schedule();
+  }
+});
+textsEl.addEventListener('click', (e) => {
+  const card = e.target.closest('.card'); if (!card) return;
+  const i = +card.dataset.i, t = S.texts[i];
+  const fb = e.target.closest('[data-font]'), hb = e.target.closest('[data-half]'), sb = e.target.closest('[data-slot]');
+  if (sb) { t.slot = +sb.dataset.slot; sb.parentNode.querySelectorAll('[data-slot]').forEach(b => b.setAttribute('aria-pressed', b === sb)); schedule(); }
+  else if (fb) { t.font = fb.dataset.font; card.querySelectorAll('[data-font]').forEach(b => b.setAttribute('aria-pressed', b === fb)); schedule(); }
+  else if (hb) { t.half = hb.dataset.half; card.querySelectorAll('[data-half]').forEach(b => b.setAttribute('aria-pressed', b === hb)); schedule(); }
+  else if (e.target.closest('[data-del]')) { S.texts.splice(i, 1); renderTexts(); schedule(); }
+});
+$('#addText').addEventListener('click', () => {
+  S.texts.push({ text: '2026', font: 'moc', size: 12, half: 'top', lat: 26, angle: 180, depth: 1, bold: 0.2, spacing: 0, slot: 2 });
+  renderTexts(); schedule();
+});
+
+// ---------- three ----------
+const stage = $('#stage');
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+renderer.localClippingEnabled = true;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+stage.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+const pm = new THREE.PMREMGenerator(renderer);
+scene.environment = pm.fromScene(new RoomEnvironment(renderer), 0.04).texture;
+scene.add(new THREE.HemisphereLight(0xfff4e0, 0x0f3b2e, 0.6));
+const sun = new THREE.DirectionalLight(0xffffff, 1.4); sun.position.set(60, -40, 120); scene.add(sun);
+const camera = new THREE.PerspectiveCamera(35, 1, 1, 5000);
+camera.up.set(0, 0, 1); camera.position.set(260, -60, 90);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+controls.autoRotate = !reduce; controls.autoRotateSpeed = 1.2;
+controls.addEventListener('start', () => { controls.autoRotate = false; });
+const clip = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+const mats = S.fil.map(c => new THREE.MeshPhysicalMaterial({ color: c, metalness: 0.15, roughness: 0.3, clearcoat: 0.5, side: THREE.DoubleSide }));
+const grid = new THREE.GridHelper(260, 13, 0x6f9f8c, 0x2c5a4a); grid.rotation.x = Math.PI / 2; grid.visible = false; scene.add(grid);
+const root = new THREE.Group(); scene.add(root);
+function toGeo(m) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(m.pos, 3));
+  g.setIndex(m.idx);
+  return toCreasedNormals(g, 0.55);
+}
+function resize() { const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+const ro = new ResizeObserver(resize); ro.observe(stage);
+
+let view = 'assembled', result = null, framedFor = '';
+document.querySelectorAll('.views button').forEach(b => b.addEventListener('click', () => {
+  view = b.dataset.v; document.querySelectorAll('.views button').forEach(x => x.setAttribute('aria-pressed', x === b)); draw(true);
+}));
+
+function draw(reframe) {
+  for (const c of [...root.children]) { root.remove(c); c.geometry && c.geometry.dispose(); }
+  if (!result || result.errors.length) return;
+  const d = result.d, cut = view === 'cut';
+  for (const m of mats) { m.clippingPlanes = cut ? [clip] : []; m.needsUpdate = true; }
+  const add = (mesh, slot, x = 0, y = 0, z = 0) => { if (!mesh) return; const o = new THREE.Mesh(toGeo(mesh), mats[slot - 1]); o.position.set(x, y, z); root.add(o); };
+  grid.visible = view === 'plate';
+  if (view === 'plate') {
+    for (const g of G.printGroups(result, 'all')) for (const pt of g.parts) add(pt.mesh, pt.slot, g.place[0] - 130, g.place[1] - 130, 0);
+  } else {
+    const lift = view === 'open' ? d.R * 1.35 : 0, cl = view === 'open' ? d.seat * 0.35 : 0;
+    for (const pt of result.parts) add(pt.mesh, pt.slot, 0, 0, pt.half === 'top' ? lift : pt.half === 'coupler' ? cl : 0);
+  }
+  const key = view + Math.round(d.R);
+  if (reframe || key !== framedFor) {
+    framedFor = key;
+    const box = new THREE.Box3().setFromObject(root), sph = box.getBoundingSphere(new THREE.Sphere());
+    const dist = sph.radius / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2)) * (camera.aspect < 1 ? 1.5 : 1.05);
+    const dir = view === 'plate' ? new THREE.Vector3(0.2, -1, 1.1) : view === 'cut' ? new THREE.Vector3(0.15, -1, 0.35) : camera.position.clone().sub(controls.target);
+    controls.target.copy(sph.center); camera.position.copy(sph.center).add(dir.normalize().multiplyScalar(dist));
+  }
+}
+(function loop() { requestAnimationFrame(loop); controls.update(); renderer.render(scene, camera); })();
+
+// ---------- rebuild ----------
+let timer = 0;
+function schedule() { clearTimeout(timer); timer = setTimeout(rebuild, 90); persist(); }
+function rebuild() {
+  const P = AP();
+  result = G.build(P, S.texts, S.texts.map(t => fontSet(t.font)), 'preview');
+  const errs = result.errors;
+  $('#errs').innerHTML = errs.map(e => `<div class="err">${esc(e)}</div>`).join('');
+  $('#dlAll').disabled = !!errs.length;
+  document.querySelectorAll('[data-part]').forEach(b => b.disabled = !!errs.length);
+  const d = result.d;
+  const height = 2 * d.R + (P.hanger ? P.capH + 2 * (P.loopMaj + P.loopTube) - 1.6 : 0);
+  if (!errs.length) renderAuto(P, d);
+  $('#chips').innerHTML = errs.length ? '' :
+    `<span>Ø <b>${S.P.D} mm</b></span><span>Opening <b>${(2 * d.rb).toFixed(0)} mm</b></span><span>Coupler <b>${d.Hc.toFixed(1)} mm</b> tall</span><span>Overall height <b>${height.toFixed(0)} mm</b></span>`;
+  if (!errs.length) {
+    const fit = G.plateFit(d), sw = G.swapEstimate(result, 0.16);
+    $('#kxStats').innerHTML = (fit.fits ? 'All three parts fit the 260 mm bed together, with the back-right corner free for the prime tower.' : '<b>Too big for one 260 mm plate.</b> Download the parts separately.') +
+      (sw.swaps ? ` About <b>${sw.swaps} filament swaps</b> over ${sw.layers} of ${sw.total} layers at 0.16 mm. Fewer colours on the same layers means fewer swaps.` : ' Single colour: no swaps.');
+    $('#dlAll').disabled = !fit.fits;
+  } else $('#kxStats').textContent = '';
+  document.querySelectorAll('#texts .card').forEach((card, i) => {
+    const info = result.infos && result.infos[i], t = S.texts[i], w = card.querySelector('[data-warn]');
+    const msgs = [];
+    if (info) { if (info.missing.length) msgs.push(`This font has no ${info.missing.join(' ')} — pick one marked Кир for Cyrillic.`); for (const m of info.warn) msgs.push('Text ' + m + '.'); }
+    if (t && t.bold < 0.2 && ['greatvibes', 'dancing', 'marck', 'caveat'].includes(t.font) && t.size < 14) msgs.push('Thin script strokes: set Thicken to 0.25 or more so the 0.4 mm nozzle can print them.');
+    w.textContent = msgs.join(' ');
+  });
+  draw(false);
+}
+
+// ---------- download ----------
+let dlCap = null;
+if (window.claude && window.claude.use) window.claude.use('downloads').then(x => { dlCap = x; }).catch(() => {});
+const status = (s) => { $('#status').textContent = s; };
+function baseName() {
+  const first = (S.texts.find(t => t.text && t.text.trim()) || { text: '' }).text.split('\n')[0];
+  const n = first.normalize('NFC').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 30);
+  return 'bauble' + (n ? '-' + n : '');
+}
+async function exportPart(which) {
+  status('Building print-quality mesh…');
+  await new Promise(r => setTimeout(r, 30));
+  const res = G.build(AP(), S.texts, S.texts.map(t => fontSet(t.font)), 'export');
+  if (res.errors.length) { status(res.errors[0]); return; }
+  const title = esc(S.texts.map(t => t.text).join(' / ').slice(0, 80) || 'Bauble');
+  const bytes = G.to3MF(G.printGroups(res, which), S.fil, title);
+  const name = baseName() + '-KobraX' + (which === 'all' ? '' : '-' + which) + '.3mf';
+  const mb = (bytes.length / 1048576).toFixed(1);
+  if (dlCap) {
+    try {
+      const zip = fflate.zipSync({ [name]: bytes }, { level: 0 });
+      await dlCap.save({ filename: name.replace(/\.3mf$/, '.zip'), data: zip });
+      status(`Saved ${name} (${mb} MB), zipped — unzip to get the .3mf.`);
+    } catch (e) { status(e && e.code === 'declined' ? 'Download cancelled.' : 'Download isn’t available here: ' + (e && e.message || e)); }
+    return;
+  }
+  const url = URL.createObjectURL(new Blob([bytes], { type: 'model/3mf' }));
+  const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  status(`Saved ${name} (${mb} MB).`);
+}
+$('#dlAll').addEventListener('click', () => exportPart('all'));
+document.querySelectorAll('[data-part]').forEach(b => b.addEventListener('click', () => exportPart(b.dataset.part)));
+
+renderBauble(); renderFil(); renderTexts(); resize(); rebuild(); draw(true);
+$('#load').remove();
+}
+</script>
+</body>
+</html>
