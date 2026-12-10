@@ -110,6 +110,8 @@ details li{margin:4px 0}
 .plate b{font-weight:600}
 .plate svg{display:block;width:100%;height:auto;margin-top:4px;background:var(--field);border-radius:6px}
 .btot{font-size:14px;margin:0 0 8px}
+.filebtn{display:inline-flex;align-items:center;cursor:pointer;border:1px solid var(--line);border-radius:10px;padding:7px 12px;min-height:38px}
+.qset{display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 6px}.qset button{flex:1;min-height:38px;font-size:14px}
 .kxl{margin:0 0 4px;font-size:14px}.kxl b{font-weight:600}
 .err{background:light-dark(#fff1f3,#2a1418);border:1px solid var(--red);border-radius:12px;padding:10px 12px;font-size:14px;margin-bottom:10px}
 </style>
@@ -160,6 +162,7 @@ details li{margin:4px 0}
   <div class="card" id="batchCard">
     <p class="kxl">Save each personalised design here, then download ready-arranged plates: all couplers together, top halves together, bottom halves together. Halves with the same colours share plates, so they share filament swaps.</p>
     <div class="ibtns" id="bBtns"></div>
+    <div class="ibtns"><button class="ghost" id="bSave">Export designs (.json)</button><label class="ghost filebtn">Import designs<input type="file" id="bLoad" accept=".json,application/json" hidden></label></div>
     <ul class="blist" id="bList"></ul>
     <div id="bPlan"></div>
     <button class="big" id="bExport" hidden>Download batch</button>
@@ -254,6 +257,7 @@ const rowHTML = (key, label, min, max, step, unit, val, data) =>
 function renderBauble() {
   $('#baubleCard').innerHTML =
     `<div class="row"><label for="p-D">Diameter</label><input type="range" id="p-D" min="50" max="115" step="1" value="${S.P.D}"><output id="p-Dv"></output></div>
+    <div class="qset"><button class="ghost" data-dset="80">Standard · 80 mm</button><button class="ghost" data-dset="112">Gift card · 112 mm</button></div>
     <label class="tog"><input type="checkbox" id="p-hanger" ${S.P.hanger ? 'checked' : ''}> Cap with hanging loop</label>
     <div class="asg"><span>Thread fit</span><span class="seg" role="group" aria-label="Thread fit">${['snug', 'standard', 'loose'].map(f => `<button data-fit="${f}" aria-pressed="${S.P.fit === f}">${f[0].toUpperCase() + f.slice(1)}</button>`).join('')}</span></div>
     <table class="auto"><tbody id="autoTbl"></tbody></table>`;
@@ -263,6 +267,9 @@ function showD() { $('#p-Dv').innerHTML = `${S.P.D}<small> mm</small>`; }
 function renderAuto(P, d) {
   const rows = [['Radius', `${P.D / 2} mm`], ['Wall', `${P.t} mm (${Math.round(P.t / 0.4)} lines)`], ['Thread', `${P.pitch} mm pitch × ${P.L} mm (${(P.L / P.pitch).toFixed(1)} turns), 60° flanks`],
     ['Clearance', `${P.clear} mm`], ['Opening', `${(2 * d.rb).toFixed(0)} mm wide`], ['Coupler', `${(2 * (d.rRoot + d.h)).toFixed(0)} × ${d.Hc.toFixed(1)} mm`]];
+  // ISO bank card (85.6 × 54 mm) stands on its diagonal inside: needs ~101 mm inside, plus 1.5 mm spare
+  const card = d.Ri - Math.hypot(27, 42.8);
+  rows.push(['Gift card', card >= 1.5 ? `Fits (${card.toFixed(1)} mm spare)` : `Doesn't fit: needs 110 mm or more`]);
   if (P.hanger) rows.push(['Cap', `Ø${P.capR * 2} × ${P.capH} mm, loop ${P.loopTube} mm thick`]);
   $('#autoTbl').innerHTML = rows.map(r => `<tr><th>${r[0]}</th><td>${r[1]}</td></tr>`).join('');
 }
@@ -282,16 +289,17 @@ $('#calApply').addEventListener('click', () => {
 $('#alignCard').addEventListener('click', (e) => { if (e.target.id === 'calReset') { S.P.alignMM = ALIGN_DEFAULT_MM; schedule(); } });
 $('#dlCal').addEventListener('click', () => exportPart('all', 'cal'));
 let lastD = S.P.D;
-$('#baubleCard').addEventListener('input', (e) => {
-  if (e.target.id !== 'p-D') return;
-  const D = +e.target.value, k = D / lastD; lastD = D; S.P.D = D; showD();
+function setDiameter(D) {
+  const k = D / lastD; lastD = D; S.P.D = D; $('#p-D').value = D; showD();
   S.texts.forEach(t => { t.size = Math.min(30, Math.max(4, Math.round(t.size * k * 2) / 2)); t.spacing = Math.round(t.spacing * k * 10) / 10; });
   document.querySelectorAll('#texts .card').forEach((card, i) => {
     for (const key of ['size', 'spacing']) { const el = card.querySelector(`[data-k="${key}"]`); if (el) { el.value = S.texts[i][key]; el.nextElementSibling.innerHTML = fmtv(S.texts[i][key], 'mm') + '<small> mm</small>'; } }
   });
   schedule();
-});
+}
+$('#baubleCard').addEventListener('input', (e) => { if (e.target.id === 'p-D') setDiameter(+e.target.value); });
 $('#baubleCard').addEventListener('click', (e) => {
+  const q = e.target.closest('[data-dset]'); if (q) { setDiameter(+q.dataset.dset); return; }
   const b = e.target.closest('[data-fit]'); if (!b) return;
   S.P.fit = b.dataset.fit; b.parentNode.querySelectorAll('[data-fit]').forEach(x => x.setAttribute('aria-pressed', x === b)); schedule();
 });
@@ -569,6 +577,39 @@ $('#batchCard').addEventListener('click', async (e) => {
   if (li && e.target.closest('[data-del]')) { S.batch = S.batch.filter(x => x.id !== li.dataset.id); if (editingId === li.dataset.id) editingId = null; persist(); renderBatch(); return; }
   if (e.target.id === 'bExport') exportBatch();
 });
+// ---------- export / import designs ----------
+$('#bSave').addEventListener('click', async () => {
+  const data = { app: 'bauble-maker', version: 1, saved: new Date().toISOString(), current: { P: S.P, texts: S.texts }, filaments: { colors: S.fil, names: S.filNames }, batch: S.batch };
+  const body = JSON.stringify(data, null, 2), d = new Date();
+  const name = `bauble-designs-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.json`;
+  if (dlCap) { try { await dlCap.save({ filename: name, data: body }); $('#bStatus').textContent = `Saved ${name}.`; } catch (e) { $('#bStatus').textContent = e && e.code === 'declined' ? 'Export cancelled.' : 'Export isn’t available here.'; } return; }
+  const url = URL.createObjectURL(new Blob([body], { type: 'application/json' }));
+  const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000); $('#bStatus').textContent = `Saved ${name}.`;
+});
+const num = (v, lo, hi, def) => { v = +v; return isFinite(v) ? Math.min(hi, Math.max(lo, v)) : def; };
+const cleanText = (t) => ({
+  text: String(t && t.text || '').slice(0, 200), font: FONTS.some(f => f.id === (t && t.font)) ? t.font : 'lobster',
+  size: num(t && t.size, 4, 30, 12), half: t && t.half === 'bottom' ? 'bottom' : 'top', lat: num(t && t.lat, 5, 75, 26), angle: num(t && t.angle, 0, 359, 0),
+  depth: num(t && t.depth, 0.6, 2.5, 1), bold: num(t && t.bold, 0, 0.8, 0.2), spacing: num(t && t.spacing, -1, 3, 0), slot: Math.round(num(t && t.slot, 1, 4, 3))
+});
+const cleanSlots = (s) => { const o = {}; for (const k of ['topShell', 'botShell', 'cap', 'coupler']) o[k] = Math.round(num(s && s[k], 1, 4, DEF.P.slots[k])); return o; };
+const cleanP = (P) => ({ D: Math.round(num(P && P.D, 50, 115, 80)), hanger: !(P && P.hanger === false), fit: G.FIT[P && P.fit] ? P.fit : 'standard', slots: cleanSlots(P && P.slots) });
+const hex = (c, def) => /^#[0-9a-f]{6}$/i.test(String(c)) ? String(c) : def;
+$('#bLoad').addEventListener('change', async (e) => {
+  const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    if (!d || d.app !== 'bauble-maker' || !Array.isArray(d.batch)) throw new Error('not a Bauble Maker designs file');
+    S.batch = d.batch.slice(0, 200).map((dz, i) => { const texts = (Array.isArray(dz.texts) ? dz.texts : []).slice(0, 8).map(cleanText); return { id: 'd' + Date.now().toString(36) + i, P: cleanP(dz.P), texts, name: designName(texts) }; });
+    if (d.current) { const cp = cleanP(d.current.P); Object.assign(S.P, cp); if (d.current.P && isFinite(+d.current.P.alignMM)) S.P.alignMM = num(d.current.P.alignMM, -5, 5, ALIGN_DEFAULT_MM); if (Array.isArray(d.current.texts)) S.texts = d.current.texts.slice(0, 8).map(cleanText); }
+    if (d.filaments) { S.fil = [0, 1, 2, 3].map(i => hex(d.filaments.colors && d.filaments.colors[i], S.fil[i])); S.filNames = [0, 1, 2, 3].map(i => String((d.filaments.names && d.filaments.names[i]) || S.filNames[i]).slice(0, 24)); S.fil.forEach((c, i) => mats[i].color.set(c)); }
+    editingId = null; lastD = S.P.D; persist();
+    renderBauble(); renderFil(); renderTexts(); renderBatch(); schedule();
+    $('#bStatus').textContent = `Imported ${S.batch.length} design${S.batch.length === 1 ? '' : 's'} from ${f.name}.`;
+  } catch (err) { $('#bStatus').textContent = `Couldn’t import that file: ${err.message || err}.`; }
+});
+
 async function exportBatch() {
   const btn = $('#bExport'), st = $('#bStatus');
   let plates; try { plates = planBatch(); } catch (e) { st.textContent = e.message; return; }
