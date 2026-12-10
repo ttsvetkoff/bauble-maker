@@ -193,7 +193,7 @@ If the Kobra X is connected over LAN, the slicer may offer to **sync filaments f
 
 Silk shows every flow error, and these two calibrations make the biggest visible difference. Use the **Calibration** menu with **Bauble Silk Smooth 0.12mm @AC KX** and the spool's filament preset selected.
 
-1. **Flow rate**: *Calibration → Flow rate → Pass 1*, print, pick the smoothest top patch, enter its value. Repeat with *Pass 2*. Save the result into the filament preset.
+1. **Flow rate**: *Calibration → Flow rate → YOLO (Recommended)*. It's one print of 11 blocks. Pick the block with the smoothest top surface and **add** its number to the filament's current flow ratio: block +0.02 on 0.95 gives 0.97. Enter that in the filament preset. *YOLO (perfectionist)* is the same test in finer 0.005 steps. *Pass 1 / Pass 2* is the older two-print method; you don't need it.
 2. **Pressure advance**: *Calibration → Pressure advance*, pattern method. Pick the sharpest corners and save into the filament preset.
 
 About 20 minutes per spool. Re-run if you change nozzle or brand.
