@@ -446,7 +446,7 @@
   const flipX = (x, y, z) => [-x, y, -z];
 
   // groups: [{name, parts:[{name, mesh, slot}], place:[x,y]}] ; colors: 4 hex strings
-  function to3MF(groups, colors, title) {
+  function to3MF(groups, colors, title, names) {
     const F = root.fflate, chunks = [];
     const zip = new F.Zip((err, dat) => { if (err) throw err; chunks.push(dat); });
     const file = (name, str) => { const f = new F.ZipDeflate(name, { level: 6 }); zip.add(f); f.push(F.strToU8(str), true); };
@@ -455,7 +455,7 @@
     const model = new F.ZipDeflate('3D/3dmodel.model', { level: 6 }); zip.add(model);
     const put = (str) => model.push(F.strToU8(str), false);
     put(`<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"><metadata name="Title">${xattr(title)}</metadata><metadata name="Application">Bauble Maker</metadata><resources>`);
-    put(`<basematerials id="1">${colors.map((c, i) => `<base name="Filament ${i + 1}" displaycolor="${c.toUpperCase()}FF"/>`).join('')}</basematerials>`);
+    put(`<basematerials id="1">${colors.map((c, i) => `<base name="${xattr((names && names[i]) || 'Filament ' + (i + 1))}" displaycolor="${c.toUpperCase()}FF"/>`).join('')}</basematerials>`);
     let id = 2; const items = [], cfg = [];
     for (const g of groups) {
       const ids = [], partsCfg = [];

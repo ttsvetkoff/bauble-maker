@@ -20,7 +20,7 @@ This is a one-time setup of Anycubic Slicer Next so that every bauble from [Baub
 - Anycubic Slicer Next with the **Kobra X 0.4 nozzle** printer added.
 - Four silk PLA spools loaded in the ACE slots.
 - The **textured PEI** plate fitted and clean: wipe with isopropyl alcohol, or wash with dish soap every few prints. No glue stick.
-- Bauble Maker's **Filaments 1–4** colours set to match ACE slots 1–4. Slot numbers are what carry over to the slicer, not colours.
+- Bauble Maker's **Filaments 1–4** set to match ACE slots 1–4. The defaults are 1 Christmas red, 2 Christmas green, 3 White, 4 Shiny gold; change them in the app if you reorder the ACE. Slot numbers are what carry over to the slicer, not colours.
 
 ---
 
@@ -35,7 +35,7 @@ Several settings below are hidden in the default view.
 
 ### Option A: import it (try this first)
 
-1. Download **`Bauble Silk Smooth 0.12mm @AC KX.json`** from Bauble Maker's *Slicing* box, or from [`profiles/`](profiles/) in this repo.
+1. Download **`Bauble Silk Smooth 0.12mm @AC KX.json`** from [`profiles/`](profiles/) in this repo.
 2. Select printer **Anycubic Kobra X 0.4 nozzle**.
 3. **File → Import → Import Configs…** and pick the file. It should report **1 config imported**.
 4. Select **Bauble Silk Smooth 0.12mm @AC KX** in the Process dropdown and spot-check these (turn on the Advanced / Expert view first). If they match, the import took and you can skip to [step 3](#step-3-create-a-filament-preset-per-spool).

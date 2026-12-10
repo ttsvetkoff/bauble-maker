@@ -76,13 +76,15 @@ textarea:focus-visible,button:focus-visible,input:focus-visible{outline:2px soli
 .warn{color:light-dark(#9a1028,#ff9aa8);font-size:13px;margin:6px 0 0}
 .tog{display:flex;align-items:center;gap:10px;margin:8px 0;font-size:14px;min-height:32px}
 .tog input{width:20px;height:20px;accent-color:var(--red)}
-.swatches{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;font-size:13px;margin-bottom:6px}
-.swatches label{display:flex;flex-direction:column;align-items:center;gap:4px;color:var(--mute)}
+.swatches{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;font-size:13px;margin-bottom:10px}
+.swatches label{display:grid;grid-template-columns:16px 56px minmax(0,1fr);align-items:center;gap:6px;color:var(--mute)}
 .fil{display:inline-flex;gap:4px}
 .fil button{width:36px;height:36px;border-radius:50%;border:2px solid var(--line);cursor:pointer;font:600 12px Outfit,sans-serif;display:grid;place-items:center;padding:0}
 .fil button[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--ink)}
 .asg{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0;font-size:14px;flex-wrap:wrap}
-.swatches input{width:100%;height:36px;border:1px solid var(--line);border-radius:10px;padding:0;background:none;cursor:pointer}
+.swatches label span{font-weight:600;color:var(--ink)}
+.fnm{width:100%;min-height:36px;border:1px solid var(--line);border-radius:8px;padding:4px 8px;background:var(--field);font-size:14px}
+.swatches input[type=color]{width:100%;height:36px;border:1px solid var(--line);border-radius:10px;padding:0;background:none;cursor:pointer}
 .dl{display:grid;gap:8px}
 .big{background:var(--red);color:#fff;border:0;border-radius:12px;padding:13px 16px;font-weight:600;font-size:16px;cursor:pointer;min-height:48px}
 .big:disabled{opacity:.55;cursor:progress}
@@ -137,16 +139,10 @@ details li{margin:4px 0}
     <div id="assign"></div>
   </div>
 
-  <h2>Slicing</h2>
-  <div class="card info">
-    <p><b>For best results, slice with your Bauble Silk Smooth 0.12mm process preset</b> in Anycubic Slicer Next, with Anycubic PLA Silk as the filament and plate type set to Textured PEI. Import it once: <b>File → Import → Import Configs</b>. Parts open already set to filaments 1–4, and the prime tower's default back-left spot is kept clear.</p>
-    <div class="ibtns"><button class="ghost" id="dlProfile">Download preset (.json)</button><a class="ghost" href="https://github.com/ttsvetkoff/bauble-maker/blob/main/SLICER-SETUP.md">One-time setup guide</a></div>
-    <p class="kxl" id="kxStats"></p>
-  </div>
-
   <h2>Download</h2>
   <div class="card dl">
     <div id="errs"></div>
+    <p class="kxl" id="kxStats"></p>
     <button class="big" id="dlAll">Download 3MF · all parts</button>
     <div class="parts">
       <button class="ghost" data-part="top">Top half</button>
@@ -156,7 +152,7 @@ details li{margin:4px 0}
     <div class="status" id="status" role="status"></div>
     <details>
       <summary>How to close it</summary>
-      <p>Screw the coupler into the bottom half until it stops, put the gift in, then screw the top half on until the rims meet. Test-print the coupler and one half first. If the fit is tight, raise the clearance by 0.05 mm at a time.</p>
+      <p>Screw the coupler into the bottom half until it stops, put the gift in, then screw the top half on until the rims meet and snug it hand-tight. If the fit is too tight or too loose, change <b>Thread fit</b> above.</p>
     </details>
   </div>
 
@@ -173,7 +169,6 @@ details li{margin:4px 0}
 </main>
 
 <script type="application/json" id="fontdata">/*FONTS*/</script>
-<script type="application/json" id="profiledata">/*PROFILE*/</script>
 <script src="https://cdn.jsdelivr.net/npm/earcut@2.2.4/dist/earcut.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/clipper-lib@6.4.2/clipper.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/fflate@0.8.2/umd/index.js"></script>
@@ -207,21 +202,42 @@ for (const f of FONTS) {
 }
 
 // ---------- state ----------
+// Defaults = the tested setup: ACE slots 1 red, 2 green, 3 white, 4 gold; alignment from the test print
+// (+30° reading at 80 mm, Standard fit). Everything stays editable; Reset goes back to these.
+const ALIGN_DEFAULT_MM = -0.333;
 const DEF = {
-  P: { D: 80, hanger: true, fit: 'standard', slots: { topShell: 1, botShell: 1, cap: 3, coupler: 3 } },
+  P: { D: 80, hanger: true, fit: 'standard', slots: { topShell: 1, botShell: 1, cap: 4, coupler: 3 }, alignMM: ALIGN_DEFAULT_MM },
   texts: [
-    { text: 'Ella', font: 'lobster', size: 16, half: 'top', lat: 26, angle: 0, depth: 1, bold: 0.2, spacing: 0, slot: 2 },
-    { text: 'Merry Christmas', font: 'greatvibes', size: 10, half: 'bottom', lat: 24, angle: 0, depth: 1, bold: 0.3, spacing: 0.3, slot: 4 }
+    { text: 'Ella', font: 'lobster', size: 16, half: 'top', lat: 26, angle: 0, depth: 1, bold: 0.2, spacing: 0, slot: 3 },
+    { text: 'Merry Christmas', font: 'greatvibes', size: 10, half: 'bottom', lat: 24, angle: 0, depth: 1, bold: 0.3, spacing: 0.3, slot: 2 }
   ],
-  fil: ['#b3122e', '#f4ead2', '#d9a93a', '#1f6b45']
+  fil: ['#b3122e', '#1f6b45', '#f2efe6', '#d9a93a'],
+  filNames: ['Christmas red', 'Christmas green', 'White', 'Shiny gold']
 };
 let S;
 try { S = JSON.parse(localStorage.getItem('bauble-maker-v4')); } catch (e) {}
 if (!S) { try { const old = JSON.parse(localStorage.getItem('bauble-maker-v3') || localStorage.getItem('bauble-maker-v2') || localStorage.getItem('bauble-maker-v1')); if (old && Array.isArray(old.texts)) S = { P: old.P ? { D: old.P.D, hanger: old.P.hanger, slots: old.P.slots } : {}, texts: old.texts, fil: old.fil }; } catch (e) {} }
 if (!S || !S.P || !Array.isArray(S.texts)) S = structuredClone(DEF);
-S.P = { D: Math.min(115, Math.max(50, +S.P.D || 80)), hanger: S.P.hanger !== false, fit: G.FIT[S.P.fit] ? S.P.fit : 'standard', slots: Object.assign({}, DEF.P.slots, S.P.slots), alignMM: isFinite(+S.P.alignMM) ? +S.P.alignMM : 0 };
+// One-time switch (v5) to the slicer's slot colours. If the old app palette is still in use,
+// remap every slot by colour so designs look the same: cream→3 white, gold→4, green→2.
+if (S && !S.v5) {
+  const OLD = ['#b3122e', '#f4ead2', '#d9a93a', '#1f6b45'];
+  const wasOld = Array.isArray(S.fil) && S.fil.every((c, i) => String(c).toLowerCase() === OLD[i]);
+  if (wasOld) {
+    const map = { 1: 1, 2: 3, 3: 4, 4: 2 }, re = (n) => map[n] || n;
+    const fix = (P, texts) => { if (P && P.slots) for (const k in P.slots) P.slots[k] = re(P.slots[k]); for (const tx of texts || []) tx.slot = re(tx.slot || 2); };
+    fix(S.P, S.texts);
+    for (const dz of S.batch || []) fix(dz.P, dz.texts);
+  }
+  S.fil = DEF.fil.slice();
+  S.v5 = true;
+  try { localStorage.setItem('bauble-maker-v4', JSON.stringify(S)); } catch (e) {}
+}
+S.P = { D: Math.min(115, Math.max(50, +S.P.D || 80)), hanger: S.P.hanger !== false, fit: G.FIT[S.P.fit] ? S.P.fit : 'standard', slots: Object.assign({}, DEF.P.slots, S.P.slots), alignMM: S.P.alignMM != null && isFinite(+S.P.alignMM) ? +S.P.alignMM : ALIGN_DEFAULT_MM };
 const AP = () => G.auto(S.P);
 if (!Array.isArray(S.fil) || S.fil.length !== 4) S.fil = DEF.fil.slice();
+if (!Array.isArray(S.filNames) || S.filNames.length !== 4) S.filNames = DEF.filNames.slice();
+const filName = (i) => (S.filNames[i] || '').trim() || `Filament ${i + 1}`;
 S.texts.forEach(t => { if (!(t.slot >= 1 && t.slot <= 4)) t.slot = 2; });
 delete S.colors;
 const persist = () => { try { localStorage.setItem('bauble-maker-v4', JSON.stringify(S)); } catch (e) {} };
@@ -253,7 +269,8 @@ function renderAuto(P, d) {
 function renderAlign(P, d) {
   $('#ovr').textContent = `${G.overshootDeg(d).toFixed(0)}°`;
   const deg = P.alignMM / d.p * 360;
-  $('#calState').innerHTML = P.alignMM ? `Your correction: ${P.alignMM > 0 ? '+' : ''}${P.alignMM.toFixed(2)} mm of thread (${deg > 0 ? '+' : ''}${deg.toFixed(0)}° at this size). <button class="ghost" id="calReset">Reset</button>` : 'No correction yet. Using the automatic estimate only.';
+  const isDef = Math.abs(P.alignMM - ALIGN_DEFAULT_MM) < 1e-6;
+  $('#calState').innerHTML = `Correction: ${P.alignMM > 0 ? '+' : ''}${P.alignMM.toFixed(2)} mm of thread (${deg > 0 ? '+' : ''}${deg.toFixed(0)}° at this size)${isDef ? ', the saved default.' : '. <button class="ghost" id="calReset">Back to default</button>'}`;
 }
 $('#calApply').addEventListener('click', () => {
   const r = parseFloat($('#calRead').value);
@@ -262,21 +279,8 @@ $('#calApply').addEventListener('click', () => {
   S.P.alignMM = Math.round((S.P.alignMM - r / 360 * p) * 1000) / 1000;
   $('#calRead').value = ''; schedule();
 });
-$('#alignCard').addEventListener('click', (e) => { if (e.target.id === 'calReset') { S.P.alignMM = 0; schedule(); } });
+$('#alignCard').addEventListener('click', (e) => { if (e.target.id === 'calReset') { S.P.alignMM = ALIGN_DEFAULT_MM; schedule(); } });
 $('#dlCal').addEventListener('click', () => exportPart('all', 'cal'));
-const PROFILE = JSON.parse($('#profiledata').textContent);
-$('#dlProfile').addEventListener('click', async () => {
-  const name = PROFILE.name + '.json', body = JSON.stringify(PROFILE, null, 4);
-  if (dlCap) {
-    try { await dlCap.save({ filename: name, data: body }); status('Saved ' + name); }
-    catch (e) { status(e && e.code === 'declined' ? 'Download cancelled.' : 'Download isn’t available here.'); }
-    return;
-  }
-  const url = URL.createObjectURL(new Blob([body], { type: 'application/json' }));
-  const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 4000); status('Saved ' + name);
-});
-
 let lastD = S.P.D;
 $('#baubleCard').addEventListener('input', (e) => {
   if (e.target.id !== 'p-D') return;
@@ -295,14 +299,15 @@ $('#baubleCard').addEventListener('change', (e) => {
   if (e.target.id === 'p-hanger') { S.P.hanger = e.target.checked; renderFil(); schedule(); }
 });
 
-const filHTML = (cur, label) => `<span class="fil" role="group" aria-label="${label}">${[1, 2, 3, 4].map(n => `<button data-slot="${n}" aria-pressed="${cur === n}" aria-label="Filament ${n}" style="background:${S.fil[n - 1]};color:${lum(S.fil[n - 1]) > 0.55 ? '#111' : '#fff'}">${n}</button>`).join('')}</span>`;
+const filHTML = (cur, label) => `<span class="fil" role="group" aria-label="${label}">${[1, 2, 3, 4].map(n => `<button data-slot="${n}" aria-pressed="${cur === n}" title="${esc(filName(n - 1))}" aria-label="Filament ${n}, ${esc(filName(n - 1))}" style="background:${S.fil[n - 1]};color:${lum(S.fil[n - 1]) > 0.55 ? '#111' : '#fff'}">${n}</button>`).join('')}</span>`;
 function lum(h) { const n = parseInt(h.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * (n >> 8 & 255) + 0.114 * (n & 255)) / 255; }
 const ASSIGN = [['topShell', 'Top shell'], ['botShell', 'Bottom shell'], ['cap', 'Cap and loop'], ['coupler', 'Coupler']];
 function renderFil() {
-  $('#swatches').innerHTML = S.fil.map((c, i) => `<label>Filament ${i + 1}<input type="color" data-fi="${i}" value="${c}"></label>`).join('');
+  $('#swatches').innerHTML = S.fil.map((c, i) => `<label><span>${i + 1}</span><input type="color" data-fi="${i}" value="${esc(c)}" aria-label="Filament ${i + 1} colour"><input type="text" class="fnm" data-fn="${i}" value="${esc(S.filNames[i] || '')}" maxlength="24" aria-label="Filament ${i + 1} name"></label>`).join('');
   $('#assign').innerHTML = ASSIGN.filter(a => a[0] !== 'cap' || S.P.hanger).map(([k, l]) => `<div class="asg" data-a="${k}"><span>${l}</span>${filHTML(S.P.slots[k], l + ' filament')}</div>`).join('');
 }
 $('#swatches').addEventListener('input', (e) => {
+  if (e.target.dataset.fn != null) { S.filNames[+e.target.dataset.fn] = e.target.value; persist(); document.querySelectorAll(`[data-slot="${+e.target.dataset.fn + 1}"]`).forEach(b => b.title = filName(+e.target.dataset.fn)); return; }
   const i = e.target.dataset.fi; if (i == null) return;
   S.fil[i] = e.target.value; mats[i].color.set(e.target.value); persist(); if (S.batch && S.batch.length) renderBatch();
   document.querySelectorAll(`[data-slot="${+i + 1}"]`).forEach(b => { b.style.background = S.fil[i]; b.style.color = lum(S.fil[i]) > 0.55 ? '#111' : '#fff'; });
@@ -346,7 +351,7 @@ textsEl.addEventListener('click', (e) => {
   else if (e.target.closest('[data-del]')) { S.texts.splice(i, 1); renderTexts(); schedule(); }
 });
 $('#addText').addEventListener('click', () => {
-  S.texts.push({ text: '2026', font: 'moc', size: 12, half: 'top', lat: 26, angle: 180, depth: 1, bold: 0.2, spacing: 0, slot: 2 });
+  S.texts.push({ text: '2026', font: 'moc', size: 12, half: 'top', lat: 26, angle: 180, depth: 1, bold: 0.2, spacing: 0, slot: 3 });
   renderTexts(); schedule();
 });
 
@@ -427,9 +432,8 @@ function rebuild() {
   $('#chips').innerHTML = errs.length ? '' :
     `<span>Ø <b>${S.P.D} mm</b></span><span>Opening <b>${(2 * d.rb).toFixed(0)} mm</b></span><span>Coupler <b>${d.Hc.toFixed(1)} mm</b> tall</span><span>Overall height <b>${height.toFixed(0)} mm</b></span>`;
   if (!errs.length) {
-    const fit = G.plateFit(d), sw = G.swapEstimate(result, 0.12);
-    $('#kxStats').innerHTML = (fit.fits ? 'Fits one 260 mm Kobra X plate.' : '<b>Too big for one 260 mm plate.</b> Download the parts separately.') +
-      (sw.swaps ? ` About <b>${sw.swaps} filament swaps</b> at 0.12 mm layers.` : ' Single colour: no swaps.');
+    const fit = G.plateFit(d);
+    $('#kxStats').innerHTML = fit.fits ? '' : '<b>Too big for one 260 mm plate.</b> Download the parts separately.';
     $('#dlAll').disabled = !fit.fits;
   } else $('#kxStats').textContent = '';
   document.querySelectorAll('#texts .card').forEach((card, i) => {
@@ -464,7 +468,7 @@ async function exportPart(which, kind) {
   const res = cal ? G.calibration(AP(), fontSet('rubik'), 'export') : G.build(AP(), S.texts, S.texts.map(t => fontSet(t.font)), 'export');
   if (res.errors.length) { status(res.errors[0]); return; }
   const title = esc(S.texts.map(t => t.text).join(' / ').slice(0, 80) || 'Bauble');
-  const bytes = G.to3MF(G.printGroups(res, which), S.fil, title);
+  const bytes = G.to3MF(G.printGroups(res, which), S.fil, title, S.fil.map((c, i) => filName(i)));
   const name = cal ? `bauble-alignment-test-${S.P.D}mm-${S.P.fit}-KobraX.3mf` : baseName() + '-KobraX' + (which === 'all' ? '' : '-' + which) + '.3mf';
   const mb = (bytes.length / 1048576).toFixed(1);
   if (dlCap) {
@@ -569,7 +573,7 @@ async function exportBatch() {
   const btn = $('#bExport'), st = $('#bStatus');
   let plates; try { plates = planBatch(); } catch (e) { st.textContent = e.message; return; }
   btn.disabled = true;
-  const files = {}, notes = [`Bauble Maker batch: ${S.batch.length} designs, ${plates.length} plates`, 'Filaments: ' + S.fil.map((c, i) => `F${i + 1} ${c}`).join(', '), ''];
+  const files = {}, notes = [`Bauble Maker batch: ${S.batch.length} designs, ${plates.length} plates`, 'Filaments: ' + S.fil.map((c, i) => `F${i + 1} ${filName(i)}`).join(', '), ''];
   try {
     for (let i = 0; i < plates.length; i++) {
       const pl = plates[i], groups = [];
@@ -584,7 +588,7 @@ async function exportBatch() {
         groups.push(g);
       }
       const fname = `plate-${i + 1}-${pl.kind === 'coupler' ? 'couplers' : pl.kind + '-halves'}.3mf`;
-      files[fname] = G.to3MF(groups, S.fil, `Batch plate ${i + 1}`);
+      files[fname] = G.to3MF(groups, S.fil, `Batch plate ${i + 1}`, S.fil.map((c, k) => filName(k)));
       notes.push(`${fname}: ${pl.items.map(it => S.batch.find(x => x.id === it.key).name).join(', ')} (~${pl.swaps} swaps at 0.12 mm)`);
     }
     files['plates.txt'] = fflate.strToU8(notes.join('\n') + '\n');
