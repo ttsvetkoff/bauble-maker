@@ -525,7 +525,11 @@ function planBatch() {
   for (const [k, label] of KINDS) {
     const items = S.batch.map(dz => { const d = G.derive(designP(dz)); return { key: dz.id, r: k === 'coupler' ? d.rRoot + d.h : d.R, sort: sigOf(dz, k) }; });
     if (!items.length) continue;
-    for (const pl of G.packPlates(items)) {
+    // Each shell (or coupler) colour gets its own plates: mixing them puts a swap on every layer of the dome.
+    const main = (dz) => { const sl = Object.assign({}, DEF.P.slots, dz.P.slots); return k === 'coupler' ? sl.coupler : k === 'top' ? sl.topShell : sl.botShell; };
+    const groups = new Map();
+    for (const it of items) { const g = main(S.batch.find(x => x.id === it.key)); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(it); }
+    for (const pl of [...groups.values()].flatMap(g => G.packPlates(g))) {
       const spans = [];
       for (const it of pl) for (const s of designSpans(S.batch.find(x => x.id === it.key))[k]) spans.push(s);
       plates.push({ kind: k, label, items: pl, swaps: G.swapsFor(spans, 0.12).swaps });
