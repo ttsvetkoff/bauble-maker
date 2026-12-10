@@ -245,7 +245,7 @@ function renderBauble() {
 }
 function showD() { $('#p-Dv').innerHTML = `${S.P.D}<small> mm</small>`; }
 function renderAuto(P, d) {
-  const rows = [['Radius', `${P.D / 2} mm`], ['Wall', `${P.t} mm (${Math.round(P.t / 0.4)} lines)`], ['Thread', `${P.pitch} mm pitch × ${P.L} mm (${(P.L / P.pitch).toFixed(1)} turns)`],
+  const rows = [['Radius', `${P.D / 2} mm`], ['Wall', `${P.t} mm (${Math.round(P.t / 0.4)} lines)`], ['Thread', `${P.pitch} mm pitch × ${P.L} mm (${(P.L / P.pitch).toFixed(1)} turns), 60° flanks`],
     ['Clearance', `${P.clear} mm`], ['Opening', `${(2 * d.rb).toFixed(0)} mm wide`], ['Coupler', `${(2 * (d.rRoot + d.h)).toFixed(0)} × ${d.Hc.toFixed(1)} mm`]];
   if (P.hanger) rows.push(['Cap', `Ø${P.capR * 2} × ${P.capH} mm, loop ${P.loopTube} mm thick`]);
   $('#autoTbl').innerHTML = rows.map(r => `<tr><th>${r[0]}</th><td>${r[1]}</td></tr>`).join('');

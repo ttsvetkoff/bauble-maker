@@ -4,15 +4,20 @@
   const TAU = Math.PI * 2;
 
   // ---------- auto-sizing: diameter in, everything else out (silk PLA, 0.4 nozzle) ----------
-  const FIT = { snug: 0.35, standard: 0.45, loose: 0.55 };
+  // Thread flanks at 60° from horizontal: silk droops on 45° overhangs, and the halves print
+  // in opposite directions, so both flanks of every ridge must be printable.
+  const FLANK = 60 * Math.PI / 180, TA = Math.tan(FLANK), SA = Math.sin(FLANK);
+  // fit = clearance measured square to the flank (mm); same feel as the old 0.35/0.45/0.55 radial at 45°
+  const FIT = { snug: 0.25, standard: 0.32, loose: 0.39 };
   const snap = (v, s) => Math.round(v / s) * s;
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   function auto(S) {
     const D = clamp(S.D, 50, 115);
     const t = D <= 60 ? 2.0 : D <= 95 ? 2.4 : 2.8;                 // whole nozzle lines: 5 / 6 / 7
-    const pitch = D <= 60 ? 3.0 : D <= 95 ? 3.5 : 4.0;
-    const depth = pitch === 3.0 ? 1.0 : pitch === 3.5 ? 1.1 : 1.25;
-    const L = clamp(snap(D * 0.11, 0.5), 6, 12);                     // 2 to 3 turns
+    // 60° flanks take tan(60°) × depth of axial length each, so pitch and depth go together
+    const pitch = D <= 60 ? 3.5 : D <= 95 ? 4.0 : 4.5;
+    const depth = pitch === 3.5 ? 0.8 : pitch === 4.0 ? 0.95 : 1.1;
+    const L = clamp(snap(D * 0.11, 0.5), 5.5, 12);                   // about 2 to 3 turns
     const tc = D <= 60 ? 1.6 : D <= 95 ? 2.0 : 2.4;
     return {
       D, t, pitch, depth, L, tc, clear: FIT[S.fit] || FIT.standard,
@@ -26,33 +31,32 @@
   // ---------- derived dimensions ----------
   function derive(P) {
     const R = P.D / 2, Ri = R - P.t;
-    const h = P.depth, c = P.clear, L = P.L, p = P.pitch;
+    const h = P.depth, c = P.clear / SA, L = P.L, p = P.pitch;   // c: radial clearance
     const rFmax = Math.sqrt(R * R - L * L) - P.t;
     const rRoot = rFmax - h - c;
     const rb = rRoot - P.tc;
     const rLip = rRoot - 0.8;
-    const zl = L + 0.3 + (rFmax - rLip);
-    const seat = L + h + c;                 // where the coupler end stops
-    const Hc = 2 * seat - 1.0;              // coupler height
-    const fade = h + 1.5;
+    const zl = L + 0.3 + (rFmax - rLip) * TA;          // stop lip, same 60° slope as the flanks
+    const seat = L + 0.3 + (h + c) * TA - 0.2;         // coupler end, just short of the stop lip
+    const Hc = 2 * seat - 1.0;                         // coupler height
     const errors = [];
-    if (p < 2 * h + 0.6) errors.push('Pitch is too small for that thread depth (need pitch ≥ 2×depth + 0.6).');
+    if (p < 2 * h * TA + 0.5) errors.push('Pitch is too small for that thread depth.');
     if (Ri <= 0) errors.push('Wall is thicker than the radius.');
     const ledge = Ri * Ri - zl * zl > 0 ? Math.sqrt(Ri * Ri - zl * zl) - rLip : -1;
     if (ledge < 0.6) errors.push('Thread is too long for this diameter. Shorten the thread or make the bauble bigger.');
     if (P.hanger && Math.sqrt(R * R - P.capR * P.capR) - Ri < 0.4) errors.push('Cap is too wide for this wall. Make the cap smaller or the wall thicker.');
     if (rb < 5) errors.push('Opening would be tiny. Make the bauble bigger or the walls thinner.');
-    return { R, Ri, h, c, L, p, rFmax, rRoot, rb, rLip, zl, seat, Hc, fade, errors };
+    return { R, Ri, h, c, L, p, rFmax, rRoot, rb, rLip, zl, seat, Hc, errors };
   }
 
-  // trapezoid thread profile, 45° flanks. 0 = root, 1 = crest
+  // trapezoid thread profile, 60° flanks. 0 = root, 1 = crest
   function prof(u, p, h) {
-    const w = (p - 2 * h) / 2;
+    const f = h * TA, w = (p - 2 * f) / 2;   // each flank spans h·tan(60°) along the axis
     const s = (u - Math.floor(u)) * p;
     if (s < w) return 0;
-    if (s < w + h) return (s - w) / h;
-    if (s < 2 * w + h) return 1;
-    return 1 - (s - 2 * w - h) / h;
+    if (s < w + f) return (s - w) / f;
+    if (s < 2 * w + f) return 1;
+    return 1 - (s - 2 * w - f) / f;
   }
 
   // ---------- revolve a closed (r,z) profile; r may depend on theta ----------
@@ -123,11 +127,11 @@
   // top half ends up turned past nominal. Rotate its thread back by that much, plus the
   // user's measured correction, so the lettering on both halves lines up when hand-tight.
   function topPhase(P, d) {
-    const overshoot = 2 * d.c / d.p * TAU;
+    const overshoot = 2 * d.c * TA / d.p * TAU;   // axial play per joint = radial clearance × tan(flank)
     const corr = (P.alignMM || 0) / d.p * TAU;
     return -(overshoot + corr);
   }
-  const overshootDeg = (d) => 2 * d.c / d.p * 360;
+  const overshootDeg = (d) => 2 * d.c * TA / d.p * 360;
 
   // ---------- half shell (sign = +1 top, -1 bottom) ----------
   function half(P, d, sign, opts) {
@@ -206,9 +210,10 @@
   }
 
   function coupler(P, d, opts) {
-    const { rRoot, rb, h, p, seat, Hc, fade } = d;
+    const { rRoot, rb, h, p, seat, Hc } = d;
     const zb = -seat, zt = zb + Hc;
-    const male = (z) => { const f = Math.min(1, (z - zb) / fade, (zt - z) / fade); return (th) => rRoot + h * Math.max(0, f) * prof(z / p - th / TAU, p, h); };
+    // thread run-out at both ends: the ridge is capped by a 60° cone, so no surface overhangs more than the flanks
+    const male = (z) => { const cap = Math.max(0, Math.min(z - zb, zt - z)) / TA; return (th) => rRoot + Math.min(h * prof(z / p - th / TAU, p, h), cap); };
     const rows = [{ r: rb, z: zb }, { r: rb, z: zt }, { r: rRoot - 0.5, z: zt }];
     for (const z of steps(zt - 0.5, zb + 0.5, opts.dz)) rows.push({ r: male(z), z });
     rows.push({ r: rRoot - 0.5, z: zb });
