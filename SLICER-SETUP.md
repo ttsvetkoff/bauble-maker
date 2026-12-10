@@ -288,7 +288,8 @@ Colour swaps happen once per layer, however many parts are on the plate, so prin
 | Stringing inside the threads | Dry the spool. Pick strings out with a craft knife before the first close. |
 | Thread too tight / too loose | Bauble Maker → *Thread fit* → Snug / Loose. Re-run the alignment test after changing it. |
 | Lettering doesn't line up when closed | Run or re-run the alignment test ([step 6](#step-6-run-the-alignment-test)). |
-| Seam line through lettering | Bauble Maker warns when text faces the seam side. Rotate it with *Around*. |
+| Seam line through lettering | Both halves put the seam on the same side of the bauble (90° in Bauble Maker), and the app warns when text faces it. Rotate the text with *Around*. |
+| Want the seam somewhere specific | Select the object, press **P** (seam painting) and paint a stripe where it should go, then slice. |
 | Batch plate has many more swaps than the others | It mixes colour schemes. Make more designs use the same colours, or accept it. Splitting it means an extra plate. |
 
 ## Finishing

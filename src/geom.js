@@ -440,7 +440,10 @@
     }
     yield '</triangles></mesh></object>';
   }
-  const flipX = (x, y, z) => [x, -y, -z];   // 180° about X, keeps handedness
+  // Bottom half prints rim-down: turn it over 180° about Y (not X), so the side of the bauble at 90°
+  // (+Y) stays at the back of the plate. The slicer's "Back" seam then lands on the same vertical
+  // line on both halves instead of on opposite sides.
+  const flipX = (x, y, z) => [-x, y, -z];
 
   // groups: [{name, parts:[{name, mesh, slot}], place:[x,y]}] ; colors: 4 hex strings
   function to3MF(groups, colors, title) {
