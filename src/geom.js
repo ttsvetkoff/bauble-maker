@@ -13,14 +13,15 @@
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   function auto(S) {
     const D = clamp(S.D, 50, 115);
-    const t = D <= 60 ? 2.0 : D <= 95 ? 2.4 : 2.8;                 // whole nozzle lines: 5 / 6 / 7
+    const tStd = D <= 60 ? 2.0 : D <= 95 ? 2.4 : 2.8;              // whole nozzle lines: 5 / 6 / 7
+    const t = S.wall === 'light' ? (D <= 95 ? 1.6 : 2.0) : tStd;   // light: 4 / 5 lines, about a third less plastic
     // 60° flanks take tan(60°) × depth of axial length each, so pitch and depth go together
     const pitch = D <= 60 ? 3.5 : D <= 95 ? 4.0 : 4.5;
     const depth = pitch === 3.5 ? 0.8 : pitch === 4.0 ? 0.95 : 1.1;
     const L = clamp(snap(D * 0.11, 0.5), 5.5, 12);                   // about 2 to 3 turns
     const tc = D <= 60 ? 1.6 : D <= 95 ? 2.0 : 2.4;
     return {
-      D, t, pitch, depth, L, tc, clear: FIT[S.fit] || FIT.standard,
+      D, t, tStd, wall: S.wall === 'light' ? 'light' : 'standard', pitch, depth, L, tc, clear: FIT[S.fit] || FIT.standard,
       hanger: S.hanger !== false,
       flat: S.flat !== false,
       capR: clamp(snap(D * 0.075, 0.5), 4.5, 8), capH: clamp(snap(D * 0.05, 0.5), 3, 6),
@@ -34,8 +35,10 @@
     const R = P.D / 2, Ri = R - P.t;
     const h = P.depth, c = P.clear / SA, L = P.L, p = P.pitch;   // c: radial clearance
     const rFmax = Math.sqrt(R * R - L * L) - P.t;
-    // flat base on the bottom half: as wide as it can be while leaving a 1 mm skin (8 layers) over the inner dome
-    const rFlat = P.flat ? Math.sqrt(R * R - (Ri + 1) * (Ri + 1)) : 0, zFlat = Math.sqrt(R * R - rFlat * rFlat);
+    // flat base on the bottom half: sized for a 1 mm skin (8 layers) over the standard-wall inner dome.
+    // With a thinner wall the inner dome is cut flat 1 mm under the base (a small hidden bridge), so the base stays the same size.
+    const tB = P.tStd || P.t;
+    const rFlat = P.flat ? Math.sqrt(R * R - (R - tB + 1) * (R - tB + 1)) : 0, zFlat = Math.sqrt(R * R - rFlat * rFlat);
     const rRoot = rFmax - h - c;
     const rb = rRoot - P.tc;
     const rLip = rRoot - 0.8;
@@ -152,8 +155,10 @@
     rows.push({ r: 0, z: fTop < Math.PI / 2 ? d.zFlat : R });
     // inner sphere from pole down to ledge
     const phiL = Math.asin(zl / Ri);
-    rows.push({ r: 0, z: Ri });
-    for (const f of steps(Math.PI / 2, phiL, dA)) { if (f > Math.PI / 2 - 1e-6) continue; rows.push({ r: Ri * Math.cos(f), z: Ri * Math.sin(f) }); }
+    const zCeil = fTop < Math.PI / 2 ? d.zFlat - 1 : Ri;
+    const fIn = zCeil < Ri ? Math.asin(zCeil / Ri) : Math.PI / 2;
+    rows.push({ r: 0, z: Math.min(zCeil, Ri) });
+    for (const f of steps(fIn, phiL, dA)) { if (f > Math.PI / 2 - 1e-6) continue; rows.push({ r: Ri * Math.cos(f), z: Ri * Math.sin(f) }); }
     rows.push({ r: rLip, z: zl }, { r: rFmax, z: L + 0.3 });
     // female thread rows, from L down to 0
     // lead-in chamfer at the mouth so the coupler starts easily even with first-layer squish
