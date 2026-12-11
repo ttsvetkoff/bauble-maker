@@ -151,6 +151,7 @@ details li{margin:4px 0}
       <button class="ghost" data-part="bottom">Bottom half</button>
       <button class="ghost" data-part="coupler">Coupler</button>
     </div>
+    <button class="ghost wide" id="dlFinish">Download finish test · lettering band only</button>
     <div class="status" id="status" role="status"></div>
     <details>
       <summary>How to close it</summary>
@@ -434,6 +435,7 @@ function rebuild() {
   $('#errs').innerHTML = errs.map(e => `<div class="err">${esc(e)}</div>`).join('');
   $('#dlAll').disabled = !!errs.length;
   document.querySelectorAll('[data-part]').forEach(b => b.disabled = !!errs.length);
+  $('#dlFinish').disabled = !!errs.length;
   const d = result.d;
   const height = 2 * d.R + (P.hanger ? P.capH + 2 * (P.loopMaj + P.loopTube) - 1.6 : 0);
   if (!errs.length) { renderAuto(P, d); renderAlign(P, d); }
@@ -449,7 +451,7 @@ function rebuild() {
     const msgs = [];
     if (info) { if (info.missing.length) msgs.push(`This font has no ${info.missing.join(' ')} — pick one marked Кир for Cyrillic.`); for (const m of info.warn) msgs.push('Text ' + m + '.'); }
     if (t && t.text && t.text.trim()) {
-      const back = 90, off = Math.abs(((t.angle - back) % 360 + 540) % 360 - 180);
+      const back = G.SEAM_DEG, off = Math.abs(((t.angle - back) % 360 + 540) % 360 - 180);
       if (off < 30) msgs.push('This text faces the seam side of the print. Rotate it (Around) or expect a seam line through it.');
     }
     if (t && t.bold < 0.2 && ['greatvibes', 'dancing', 'marck', 'caveat'].includes(t.font) && t.size < 14) msgs.push('Thin script strokes: set Thicken to 0.25 or more so the 0.4 mm nozzle can print them.');
@@ -473,11 +475,13 @@ async function exportPart(which, kind) {
   status('Building print-quality mesh…');
   if (cal) $('#calState').textContent = 'Building the alignment test…';
   await new Promise(r => setTimeout(r, 30));
-  const res = cal ? G.calibration(AP(), fontSet('rubik'), 'export') : G.build(AP(), S.texts, S.texts.map(t => fontSet(t.font)), 'export');
+  const fin = kind === 'finish';
+  const fonts = S.texts.map(t => fontSet(t.font));
+  const res = cal ? G.calibration(AP(), fontSet('rubik'), 'export') : fin ? G.finishTest(AP(), S.texts, fonts, 'export') : G.build(AP(), S.texts, fonts, 'export');
   if (res.errors.length) { status(res.errors[0]); return; }
   const title = esc(S.texts.map(t => t.text).join(' / ').slice(0, 80) || 'Bauble');
-  const bytes = G.to3MF(G.printGroups(res, which), S.fil, title, S.fil.map((c, i) => filName(i)));
-  const name = cal ? `bauble-alignment-test-${S.P.D}mm-${S.P.fit}-KobraX.3mf` : baseName() + '-KobraX' + (which === 'all' ? '' : '-' + which) + '.3mf';
+  const bytes = G.to3MF(fin ? res.groups : G.printGroups(res, which), S.fil, title, S.fil.map((c, i) => filName(i)));
+  const name = cal ? `bauble-alignment-test-${S.P.D}mm-${S.P.fit}-KobraX.3mf` : baseName() + '-KobraX' + (fin ? '-finish-test' : which === 'all' ? '' : '-' + which) + '.3mf';
   const mb = (bytes.length / 1048576).toFixed(1);
   if (dlCap) {
     try {
@@ -494,6 +498,7 @@ async function exportPart(which, kind) {
 }
 $('#dlAll').addEventListener('click', () => exportPart('all'));
 document.querySelectorAll('[data-part]').forEach(b => b.addEventListener('click', () => exportPart(b.dataset.part)));
+$('#dlFinish').addEventListener('click', () => exportPart('all', 'finish'));
 
 // ---------- batch ----------
 if (!Array.isArray(S.batch)) S.batch = [];

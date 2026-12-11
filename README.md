@@ -8,9 +8,11 @@ Browser app that generates printable, screw-together hollow Christmas baubles wi
 - Two halves with internal threads, joined by a hidden threaded coupler ring. Both halves print rim-down, no supports.
 - Lettering in 14 fonts (8 with Cyrillic), each placed anywhere on either half.
 - Lettering lines up across the seam when closed: the top thread is pre-rotated to cancel the tightening overshoot, and a one-time alignment test print (two rims + coupler with a degree scale) lets you dial it in for your printer and spool.
+- Finish test: prints only the band of each half that carries lettering (same orientation, seam and colour swaps as the real halves), to check colour bleed, stringing and the seam in a fraction of the time.
+- Both halves print with the side directly behind the lettering (Around = 0°) facing the back of the plate, so the slicer's "Back" Z-seam runs as one line opposite the text.
 - Batch mode: save several personalised designs and download ready-arranged plates (all couplers, all top halves, all bottom halves), packed around the prime tower and grouped by colour so they share filament swaps.
 - 4 filament slots. Every coloured piece is a separate part named `F1`–`F4` in the 3MF.
-- Tuned for silk PLA on an Anycubic Kobra X (260 mm bed, 0.4 nozzle); the plate layout keeps the slicer's default prime-tower spot (back-left) clear, and each 3MF carries its per-part filament assignment for OrcaSlicer / Anycubic Slicer Next. SLICER-SETUP.md has every setting for a surface-first process preset (0.12 mm, solid 6-wall shell, scarf seam at the back).
+- Tuned for silk PLA on an Anycubic Kobra X (260 mm bed, 0.4 nozzle); the plate layout keeps the slicer's default prime-tower spot (back-left) clear, and each 3MF carries its per-part filament assignment for OrcaSlicer / Anycubic Slicer Next. SLICER-SETUP.md has every setting for a surface-first process preset (0.12 mm, solid 6-wall shell, seam at the back).
 
 **Slicer setup (one time):** see [SLICER-SETUP.md](SLICER-SETUP.md).
 

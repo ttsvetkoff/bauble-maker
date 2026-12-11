@@ -151,6 +151,7 @@ details li{margin:4px 0}
       <button class="ghost" data-part="bottom">Bottom half</button>
       <button class="ghost" data-part="coupler">Coupler</button>
     </div>
+    <button class="ghost wide" id="dlFinish">Download finish test · lettering band only</button>
     <div class="status" id="status" role="status"></div>
     <details>
       <summary>How to close it</summary>
@@ -373,6 +374,57 @@ details li{margin:4px 0}
         { half: 'coupler', name: 'Coupler', mesh: coupler(P, d, opts), slot: sl.coupler }
       ]
     };
+  }
+
+  // ---------- finish test: just the band of each half that carries lettering ----------
+  // Same geometry, orientation, seam side and colour swaps as the real halves at those heights,
+  // so colour bleed, stringing and the seam can be judged in a fraction of the print time.
+  function shellBand(P, d, sign, z0, z1, opts) {
+    const { R, Ri, L, h, c, p, rFmax, rRoot, rLip, zl } = d;
+    const rows = [];
+    if (z0 <= 0) {
+      // starts at the rim: keep the chamfer, lip and female thread exactly as on the half
+      const ph = sign > 0 ? topPhase(P, d) : 0;
+      const fem = (z) => (th) => rRoot + c + h * prof(z / p - (th - ph) / TAU, p, h);
+      const ch = 0.45;
+      rows.push({ r: R - ch, z: 0 });
+      for (const f of steps(Math.asin(ch / R), Math.asin(z1 / R), opts.dA)) rows.push({ r: R * Math.cos(f), z: R * Math.sin(f) });
+      for (const f of steps(Math.asin(z1 / Ri), Math.asin(zl / Ri), opts.dA)) rows.push({ r: Ri * Math.cos(f), z: Ri * Math.sin(f) });
+      rows.push({ r: rLip, z: zl }, { r: rFmax, z: L + 0.3 });
+      for (const z of steps(L, 0, opts.dz)) { const f = fem(sign * z), lead = rFmax + 0.45 - z; rows.push({ r: z < 0.45 ? (th) => Math.max(f(th), lead) : f, z }); }
+    } else {
+      // plain ring of shell between two heights, flat bottom on the bed
+      for (const f of steps(Math.asin(z0 / R), Math.asin(z1 / R), opts.dA)) rows.push({ r: R * Math.cos(f), z: R * Math.sin(f) });
+      for (const f of steps(Math.asin(z1 / Ri), Math.asin(z0 / Ri), opts.dA)) rows.push({ r: Ri * Math.cos(f), z: Ri * Math.sin(f) });
+    }
+    return orient(revolve(rows.map(r => ({ r: r.r, z: sign * r.z })), opts.N));
+  }
+
+  function finishTest(P, texts, fontSets, quality) {
+    const res = build(P, texts, fontSets, quality);
+    if (res.errors.length) return res;
+    const d = res.d, opts = quality === 'export' ? { N: 200, dz: 0.08, dA: 1.5 * Math.PI / 180 } : { N: 112, dz: 0.16, dA: 3 * Math.PI / 180 };
+    const sl = Object.assign({ topShell: 1, botShell: 1 }, P.slots || {});
+    const groups = [], bands = [];
+    for (const [half, sign] of [['top', 1], ['bottom', -1]]) {
+      const lett = res.parts.filter(pt => pt.half === half && pt.name.includes('lettering'));
+      if (!lett.length) continue;
+      let lo = Infinity, hi = -Infinity;
+      for (const pt of lett) { const b = bounds(pt.mesh); lo = Math.min(lo, sign > 0 ? b[2] : -b[5]); hi = Math.max(hi, sign > 0 ? b[5] : -b[2]); }
+      let z0 = lo - 3, z1 = Math.min(hi + 3, d.Ri - 1.5);
+      if (z0 < d.zl + 1.5) { z0 = 0; z1 = Math.max(z1, d.zl + 1.5); }
+      const shell = shellBand(P, d, sign, z0, z1, opts);
+      const toPrint = half === 'top' ? seamTop : seamBottom;
+      const parts = [{ name: (half === 'top' ? 'Top' : 'Bottom') + ' shell band', mesh: shell, slot: half === 'top' ? sl.topShell : sl.botShell }, ...lett]
+        .map(pt => Object.assign({}, pt, { mesh: transform(pt.mesh, (x, y, z) => { const q = toPrint(x, y, z); return [q[0], q[1], q[2] - z0]; }) }));
+      groups.push({ name: (half === 'top' ? 'Top' : 'Bottom') + ' finish test', parts });
+      bands.push({ half, height: z1 - z0, fromRim: z0 === 0 });
+    }
+    if (!groups.length) return { d, errors: ['Add some lettering first — the finish test is the band of the bauble that carries the text.'] };
+    const m = 10, gap = 8, C = 130, R = d.R;
+    if (groups.length === 1) groups[0].place = [C, m + R];
+    else { groups[0].place = [C - R - gap / 2, m + R]; groups[1].place = [C + R + gap / 2, m + R]; }
+    return { d, errors: [], groups, bands };
   }
 
   // cap (top) or pointed tip (bottom), sunk into the wall so it fuses with the shell
@@ -618,10 +670,13 @@ details li{margin:4px 0}
     }
     yield '</triangles></mesh></object>';
   }
-  // Bottom half prints rim-down: turn it over 180° about Y (not X), so the side of the bauble at 90°
-  // (+Y) stays at the back of the plate. The slicer's "Back" seam then lands on the same vertical
-  // line on both halves instead of on opposite sides.
-  const flipX = (x, y, z) => [-x, y, -z];
+  // Print orientation. The slicer's "Back" seam goes to +Y on the plate. Both halves are turned so the
+  // side of the bauble at 180° (directly behind lettering placed at Around = 0°) faces +Y: the seam
+  // then runs as one vertical line on the back, opposite the text, on both halves.
+  // Bottom half prints rim-down: turned over 180° about Y, then a quarter turn.
+  const seamTop = (x, y, z) => [y, -x, z];
+  const seamBottom = (x, y, z) => [-y, -x, -z];
+  const SEAM_DEG = 180;
 
   // groups: [{name, parts:[{name, mesh, slot}], place:[x,y]}] ; colors: 4 hex strings
   function to3MF(groups, colors, title, names) {
@@ -664,8 +719,8 @@ details li{margin:4px 0}
     const d = res.d, R = d.R, cz = d.seat;
     const pick = (h) => res.parts.filter(p => p.half === h);
     const order = (a, b) => (a.name.includes('shell') || a.name === 'Coupler' ? -1 : 0) - (b.name.includes('shell') || b.name === 'Coupler' ? -1 : 0);
-    const top = { name: 'Bauble top half', parts: pick('top').sort(order) };
-    const bot = { name: 'Bauble bottom half', parts: pick('bottom').sort(order).map(p => Object.assign({}, p, { mesh: transform(p.mesh, flipX) })) };
+    const top = { name: 'Bauble top half', parts: pick('top').sort(order).map(p => Object.assign({}, p, { mesh: transform(p.mesh, seamTop) })) };
+    const bot = { name: 'Bauble bottom half', parts: pick('bottom').sort(order).map(p => Object.assign({}, p, { mesh: transform(p.mesh, seamBottom) })) };
     const cp = { name: 'Thread coupler', parts: pick('coupler').map(p => Object.assign({}, p, { mesh: transform(p.mesh, (x, y, z) => [x, y, z + cz]) })) };
     const bed = 260, m = 10, gap = 8, C = bed / 2, rc = d.rRoot + d.h;
     top.place = [m + R, m + R]; bot.place = [m + 3 * R + gap, m + R]; cp.place = [bed - m - rc, m + 2 * R + gap + rc];
@@ -748,7 +803,7 @@ details li{margin:4px 0}
     return g.parts.map(p => { const b = bounds(p.mesh); return [b[2], b[5], p.slot]; });
   }
 
-  root.BaubleGeom = { packPlates, swapsFor, spansOf, BED, auto, FIT, calibration, overshootDeg, plateFit, swapEstimate, derive, build, to3MF, printGroups, transform, bounds, signedVolume, merge, layoutText };
+  root.BaubleGeom = { finishTest, SEAM_DEG, packPlates, swapsFor, spansOf, BED, auto, FIT, calibration, overshootDeg, plateFit, swapEstimate, derive, build, to3MF, printGroups, transform, bounds, signedVolume, merge, layoutText };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
@@ -1008,6 +1063,7 @@ function rebuild() {
   $('#errs').innerHTML = errs.map(e => `<div class="err">${esc(e)}</div>`).join('');
   $('#dlAll').disabled = !!errs.length;
   document.querySelectorAll('[data-part]').forEach(b => b.disabled = !!errs.length);
+  $('#dlFinish').disabled = !!errs.length;
   const d = result.d;
   const height = 2 * d.R + (P.hanger ? P.capH + 2 * (P.loopMaj + P.loopTube) - 1.6 : 0);
   if (!errs.length) { renderAuto(P, d); renderAlign(P, d); }
@@ -1023,7 +1079,7 @@ function rebuild() {
     const msgs = [];
     if (info) { if (info.missing.length) msgs.push(`This font has no ${info.missing.join(' ')} — pick one marked Кир for Cyrillic.`); for (const m of info.warn) msgs.push('Text ' + m + '.'); }
     if (t && t.text && t.text.trim()) {
-      const back = 90, off = Math.abs(((t.angle - back) % 360 + 540) % 360 - 180);
+      const back = G.SEAM_DEG, off = Math.abs(((t.angle - back) % 360 + 540) % 360 - 180);
       if (off < 30) msgs.push('This text faces the seam side of the print. Rotate it (Around) or expect a seam line through it.');
     }
     if (t && t.bold < 0.2 && ['greatvibes', 'dancing', 'marck', 'caveat'].includes(t.font) && t.size < 14) msgs.push('Thin script strokes: set Thicken to 0.25 or more so the 0.4 mm nozzle can print them.');
@@ -1047,11 +1103,13 @@ async function exportPart(which, kind) {
   status('Building print-quality mesh…');
   if (cal) $('#calState').textContent = 'Building the alignment test…';
   await new Promise(r => setTimeout(r, 30));
-  const res = cal ? G.calibration(AP(), fontSet('rubik'), 'export') : G.build(AP(), S.texts, S.texts.map(t => fontSet(t.font)), 'export');
+  const fin = kind === 'finish';
+  const fonts = S.texts.map(t => fontSet(t.font));
+  const res = cal ? G.calibration(AP(), fontSet('rubik'), 'export') : fin ? G.finishTest(AP(), S.texts, fonts, 'export') : G.build(AP(), S.texts, fonts, 'export');
   if (res.errors.length) { status(res.errors[0]); return; }
   const title = esc(S.texts.map(t => t.text).join(' / ').slice(0, 80) || 'Bauble');
-  const bytes = G.to3MF(G.printGroups(res, which), S.fil, title, S.fil.map((c, i) => filName(i)));
-  const name = cal ? `bauble-alignment-test-${S.P.D}mm-${S.P.fit}-KobraX.3mf` : baseName() + '-KobraX' + (which === 'all' ? '' : '-' + which) + '.3mf';
+  const bytes = G.to3MF(fin ? res.groups : G.printGroups(res, which), S.fil, title, S.fil.map((c, i) => filName(i)));
+  const name = cal ? `bauble-alignment-test-${S.P.D}mm-${S.P.fit}-KobraX.3mf` : baseName() + '-KobraX' + (fin ? '-finish-test' : which === 'all' ? '' : '-' + which) + '.3mf';
   const mb = (bytes.length / 1048576).toFixed(1);
   if (dlCap) {
     try {
@@ -1068,6 +1126,7 @@ async function exportPart(which, kind) {
 }
 $('#dlAll').addEventListener('click', () => exportPart('all'));
 document.querySelectorAll('[data-part]').forEach(b => b.addEventListener('click', () => exportPart(b.dataset.part)));
+$('#dlFinish').addEventListener('click', () => exportPart('all', 'finish'));
 
 // ---------- batch ----------
 if (!Array.isArray(S.batch)) S.batch = [];
