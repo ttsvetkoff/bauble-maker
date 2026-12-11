@@ -23,8 +23,8 @@ Everything below in one place. Already set up with an older version of this guid
 
 | Tab → section | Setting | Value | Fixes |
 |---|---|---|---|
-| Cooling | Slow printing down for better layer cooling | **On** | Sheen bands: lettering layers otherwise cool differently and shine darker |
-| Cooling | Layer time (slow down below) | **8** s | Same |
+| Cooling | Slow printing down for better layer cooling | **On** (preset default, slows any layer under the max-fan layer time, 10 s) | |
+| Cooling | Min fan speed threshold → Fan speed | **90 %**, same as max | Sheen bands: the fan otherwise runs slower on the longer lettering layers, so those layers shine differently |
 | Setting overrides → Retraction | Length | preset value **+0.2 mm** (max 1.0) | Stringing between letters |
 | Setting overrides → Retraction | Wipe while retracting / Wipe distance | **On / 1.5 mm** | Stringing |
 | Setting overrides → Retraction | Z-hop | **0.2 mm** or less | Higher hops pull strings |
@@ -217,7 +217,7 @@ For Anycubic PLA Silk, the built-in **Anycubic PLA Silk** preset is the right st
 
    | Setting | Value |
    |---|---|
-   | Cooling → Slow printing down for better layer cooling | On, layer time 8 s |
+   | Cooling → Min fan speed threshold → Fan speed | 90 %, same as the max, so the fan stays constant |
    | Setting overrides → Retraction length | Preset value +0.2 mm, max 1.0 |
    | Setting overrides → Wipe while retracting | On, wipe distance 1.5 mm |
    | Setting overrides → Z-hop | 0.2 mm or less |
@@ -323,7 +323,7 @@ Colour swaps happen once per layer, however many parts are on the plate, so prin
 | Halves lift at the rim edge | Clean the plate with isopropyl alcohol or soap and water; finger grease is the usual cause. If it persists, raise the first-layer bed temperature by 5 °C. |
 | Parts stuck after cooling | Flex the plate. If they still won't release, the first layer is squished too hard: check the Z offset. |
 | Seam between halves shows a fine gap | Expected. Rims printed on textured PEI carry the plate texture, about 0.1 mm, and the outer chamfer turns it into a neat groove line. |
-| Darker bands in the shell at the lettering layers, same colour | Silk sheen, not bleed: those layers cool differently. Filament → Cooling: slow down for layer cooling on, layer time 8 s. |
+| Darker bands in the shell at the lettering layers, same colour | Silk sheen, not bleed: those layers cool differently. Filament → Cooling: set the min fan speed to 90 %, same as the max, so every layer gets the same fan. |
 | Real colour bleed: tinted (brownish) bands, or pale lettering looks pink | Open **Flushing volumes** (next to the filament list) and raise the value for that colour change, or raise the multiplier to 1.3. Check it with the app's **finish test** before a full half. |
 | Matte streaks, dull patches | Usually flow. Re-run the flow calibration for that colour. If it persists, raise the nozzle temperature in 5 °C steps, staying at or below 220 °C. |
 | Stringing inside the threads or between letters | Dry the spool (50 °C, 4–6 h). Drop 5 °C within the range. In the filament's setting overrides: retraction +0.2 mm, wipe while retracting on, Z-hop 0–0.2 mm, *Only retract when crossing perimeters* off. A quick pass with a heat gun removes what's left. |
