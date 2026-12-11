@@ -22,6 +22,7 @@
     return {
       D, t, pitch, depth, L, tc, clear: FIT[S.fit] || FIT.standard,
       hanger: S.hanger !== false,
+      flat: S.flat !== false,
       capR: clamp(snap(D * 0.075, 0.5), 4.5, 8), capH: clamp(snap(D * 0.05, 0.5), 3, 6),
       loopTube: D <= 60 ? 1.6 : D <= 95 ? 1.8 : 2.0, loopMaj: D <= 60 ? 4.2 : D <= 95 ? 4.6 : 5.4,
       slots: S.slots, alignMM: +S.alignMM || 0
@@ -33,6 +34,8 @@
     const R = P.D / 2, Ri = R - P.t;
     const h = P.depth, c = P.clear / SA, L = P.L, p = P.pitch;   // c: radial clearance
     const rFmax = Math.sqrt(R * R - L * L) - P.t;
+    // flat base on the bottom half: as wide as it can be while leaving a 1 mm skin (8 layers) over the inner dome
+    const rFlat = P.flat ? Math.sqrt(R * R - (Ri + 1) * (Ri + 1)) : 0, zFlat = Math.sqrt(R * R - rFlat * rFlat);
     const rRoot = rFmax - h - c;
     const rb = rRoot - P.tc;
     const rLip = rRoot - 0.8;
@@ -46,7 +49,7 @@
     if (ledge < 0.6) errors.push('Thread is too long for this diameter. Shorten the thread or make the bauble bigger.');
     if (P.hanger && Math.sqrt(R * R - P.capR * P.capR) - Ri < 0.4) errors.push('Cap is too wide for this wall. Make the cap smaller or the wall thicker.');
     if (rb < 5) errors.push('Opening would be tiny. Make the bauble bigger or the walls thinner.');
-    return { R, Ri, h, c, L, p, rFmax, rRoot, rb, rLip, zl, seat, Hc, errors };
+    return { R, Ri, h, c, L, p, rFmax, rRoot, rb, rLip, zl, seat, Hc, rFlat, zFlat, errors };
   }
 
   // trapezoid thread profile, 60° flanks. 0 = root, 1 = crest
@@ -143,8 +146,10 @@
     // outer sphere from equator to the pole (cap / tip are separate parts)
     const ch = 0.45; // small 45° chamfer on the outer rim: hides first-layer squish, gives a neat seam
     rows.push({ r: R - ch, z: 0 });
-    for (const f of steps(Math.asin(ch / R), Math.PI / 2, dA)) { if (f > Math.PI / 2 - 1e-6) break; rows.push({ r: R * Math.cos(f), z: R * Math.sin(f) }); }
-    rows.push({ r: 0, z: R });
+    // bottom half: sphere stops at the flat base (prints as the last, flat top surface)
+    const fTop = sign < 0 && d.rFlat > 0 ? Math.acos(d.rFlat / R) : Math.PI / 2;
+    for (const f of steps(Math.asin(ch / R), fTop, dA)) { if (f > Math.PI / 2 - 1e-6) break; rows.push({ r: R * Math.cos(f), z: R * Math.sin(f) }); }
+    rows.push({ r: 0, z: fTop < Math.PI / 2 ? d.zFlat : R });
     // inner sphere from pole down to ledge
     const phiL = Math.asin(zl / Ri);
     rows.push({ r: 0, z: Ri });
@@ -481,7 +486,7 @@
     const yHalf = lay.height / 2 + (item.bold || 0);
     const phLo = item.lat * Math.PI / 180 - yHalf / R, phHi = item.lat * Math.PI / 180 + yHalf / R;
     if (phLo < 1.0 / R) info.warn.push('crosses the seam — move it further from the seam');
-    const tipR = sign > 0 && P.hanger ? P.capR : 0;
+    const tipR = sign > 0 ? (P.hanger ? P.capR : 0) : d.rFlat;
     const phTip = tipR ? Math.acos(tipR / R) : Math.PI / 2;
     if (phHi > phTip - 0.02) info.warn.push('runs too close to the ' + (sign > 0 ? 'cap' : 'bottom') + ' — move it toward the seam');
     info.span = spanDeg;

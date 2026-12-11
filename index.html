@@ -183,6 +183,7 @@ details li{margin:4px 0}
     return {
       D, t, pitch, depth, L, tc, clear: FIT[S.fit] || FIT.standard,
       hanger: S.hanger !== false,
+      flat: S.flat !== false,
       capR: clamp(snap(D * 0.075, 0.5), 4.5, 8), capH: clamp(snap(D * 0.05, 0.5), 3, 6),
       loopTube: D <= 60 ? 1.6 : D <= 95 ? 1.8 : 2.0, loopMaj: D <= 60 ? 4.2 : D <= 95 ? 4.6 : 5.4,
       slots: S.slots, alignMM: +S.alignMM || 0
@@ -194,6 +195,8 @@ details li{margin:4px 0}
     const R = P.D / 2, Ri = R - P.t;
     const h = P.depth, c = P.clear / SA, L = P.L, p = P.pitch;   // c: radial clearance
     const rFmax = Math.sqrt(R * R - L * L) - P.t;
+    // flat base on the bottom half: as wide as it can be while leaving a 1 mm skin (8 layers) over the inner dome
+    const rFlat = P.flat ? Math.sqrt(R * R - (Ri + 1) * (Ri + 1)) : 0, zFlat = Math.sqrt(R * R - rFlat * rFlat);
     const rRoot = rFmax - h - c;
     const rb = rRoot - P.tc;
     const rLip = rRoot - 0.8;
@@ -207,7 +210,7 @@ details li{margin:4px 0}
     if (ledge < 0.6) errors.push('Thread is too long for this diameter. Shorten the thread or make the bauble bigger.');
     if (P.hanger && Math.sqrt(R * R - P.capR * P.capR) - Ri < 0.4) errors.push('Cap is too wide for this wall. Make the cap smaller or the wall thicker.');
     if (rb < 5) errors.push('Opening would be tiny. Make the bauble bigger or the walls thinner.');
-    return { R, Ri, h, c, L, p, rFmax, rRoot, rb, rLip, zl, seat, Hc, errors };
+    return { R, Ri, h, c, L, p, rFmax, rRoot, rb, rLip, zl, seat, Hc, rFlat, zFlat, errors };
   }
 
   // trapezoid thread profile, 60° flanks. 0 = root, 1 = crest
@@ -304,8 +307,10 @@ details li{margin:4px 0}
     // outer sphere from equator to the pole (cap / tip are separate parts)
     const ch = 0.45; // small 45° chamfer on the outer rim: hides first-layer squish, gives a neat seam
     rows.push({ r: R - ch, z: 0 });
-    for (const f of steps(Math.asin(ch / R), Math.PI / 2, dA)) { if (f > Math.PI / 2 - 1e-6) break; rows.push({ r: R * Math.cos(f), z: R * Math.sin(f) }); }
-    rows.push({ r: 0, z: R });
+    // bottom half: sphere stops at the flat base (prints as the last, flat top surface)
+    const fTop = sign < 0 && d.rFlat > 0 ? Math.acos(d.rFlat / R) : Math.PI / 2;
+    for (const f of steps(Math.asin(ch / R), fTop, dA)) { if (f > Math.PI / 2 - 1e-6) break; rows.push({ r: R * Math.cos(f), z: R * Math.sin(f) }); }
+    rows.push({ r: 0, z: fTop < Math.PI / 2 ? d.zFlat : R });
     // inner sphere from pole down to ledge
     const phiL = Math.asin(zl / Ri);
     rows.push({ r: 0, z: Ri });
@@ -642,7 +647,7 @@ details li{margin:4px 0}
     const yHalf = lay.height / 2 + (item.bold || 0);
     const phLo = item.lat * Math.PI / 180 - yHalf / R, phHi = item.lat * Math.PI / 180 + yHalf / R;
     if (phLo < 1.0 / R) info.warn.push('crosses the seam — move it further from the seam');
-    const tipR = sign > 0 && P.hanger ? P.capR : 0;
+    const tipR = sign > 0 ? (P.hanger ? P.capR : 0) : d.rFlat;
     const phTip = tipR ? Math.acos(tipR / R) : Math.PI / 2;
     if (phHi > phTip - 0.02) info.warn.push('runs too close to the ' + (sign > 0 ? 'cap' : 'bottom') + ' — move it toward the seam');
     info.span = spanDeg;
@@ -869,7 +874,7 @@ for (const f of FONTS) {
 // (+30° reading at 80 mm, Standard fit). Everything stays editable; Reset goes back to these.
 const ALIGN_DEFAULT_MM = -0.333;
 const DEF = {
-  P: { D: 80, hanger: true, fit: 'standard', slots: { topShell: 1, botShell: 1, cap: 4, coupler: 3 }, alignMM: ALIGN_DEFAULT_MM },
+  P: { D: 80, hanger: true, flat: true, fit: 'standard', slots: { topShell: 1, botShell: 1, cap: 4, coupler: 3 }, alignMM: ALIGN_DEFAULT_MM },
   texts: [
     { text: 'Ella', font: 'lobster', size: 16, half: 'top', lat: 26, angle: 0, depth: 1, bold: 0.2, spacing: 0, slot: 3 },
     { text: 'Merry Christmas', font: 'greatvibes', size: 10, half: 'bottom', lat: 24, angle: 0, depth: 1, bold: 0.3, spacing: 0.3, slot: 2 }
@@ -896,7 +901,7 @@ if (S && !S.v5) {
   S.v5 = true;
   try { localStorage.setItem('bauble-maker-v4', JSON.stringify(S)); } catch (e) {}
 }
-S.P = { D: Math.min(115, Math.max(50, +S.P.D || 80)), hanger: S.P.hanger !== false, fit: G.FIT[S.P.fit] ? S.P.fit : 'standard', slots: Object.assign({}, DEF.P.slots, S.P.slots), alignMM: S.P.alignMM != null && isFinite(+S.P.alignMM) ? +S.P.alignMM : ALIGN_DEFAULT_MM };
+S.P = { D: Math.min(115, Math.max(50, +S.P.D || 80)), hanger: S.P.hanger !== false, flat: S.P.flat !== false, fit: G.FIT[S.P.fit] ? S.P.fit : 'standard', slots: Object.assign({}, DEF.P.slots, S.P.slots), alignMM: S.P.alignMM != null && isFinite(+S.P.alignMM) ? +S.P.alignMM : ALIGN_DEFAULT_MM };
 const AP = () => G.auto(S.P);
 if (!Array.isArray(S.fil) || S.fil.length !== 4) S.fil = DEF.fil.slice();
 if (!Array.isArray(S.filNames) || S.filNames.length !== 4) S.filNames = DEF.filNames.slice();
@@ -919,6 +924,7 @@ function renderBauble() {
     `<div class="row"><label for="p-D">Diameter</label><input type="range" id="p-D" min="50" max="115" step="1" value="${S.P.D}"><output id="p-Dv"></output></div>
     <div class="qset"><button class="ghost" data-dset="80">Standard · 80 mm</button><button class="ghost" data-dset="112">Gift card · 112 mm</button></div>
     <label class="tog"><input type="checkbox" id="p-hanger" ${S.P.hanger ? 'checked' : ''}> Cap with hanging loop</label>
+    <label class="tog"><input type="checkbox" id="p-flat" ${S.P.flat ? 'checked' : ''}> Flat base, so it stands on a table</label>
     <div class="asg"><span>Thread fit</span><span class="seg" role="group" aria-label="Thread fit">${['snug', 'standard', 'loose'].map(f => `<button data-fit="${f}" aria-pressed="${S.P.fit === f}">${f[0].toUpperCase() + f.slice(1)}</button>`).join('')}</span></div>
     <p class="kxl" id="cardFit"></p>`;
   showD();
@@ -946,6 +952,7 @@ $('#baubleCard').addEventListener('click', (e) => {
 });
 $('#baubleCard').addEventListener('change', (e) => {
   if (e.target.id === 'p-hanger') { S.P.hanger = e.target.checked; renderFil(); schedule(); }
+  if (e.target.id === 'p-flat') { S.P.flat = e.target.checked; schedule(); }
 });
 
 const filHTML = (cur, label) => `<span class="fil" role="group" aria-label="${label}">${[1, 2, 3, 4].map(n => `<button data-slot="${n}" aria-pressed="${cur === n}" title="${esc(filName(n - 1))}" aria-label="Filament ${n}, ${esc(filName(n - 1))}" style="background:${S.fil[n - 1]};color:${lum(S.fil[n - 1]) > 0.55 ? '#111' : '#fff'}">${n}</button>`).join('')}</span>`;
@@ -1096,10 +1103,10 @@ function rebuild() {
   $('#dlAll').disabled = !!errs.length;
   document.querySelectorAll('[data-part]').forEach(b => b.disabled = !!errs.length);
   const d = result.d;
-  const height = 2 * d.R + (P.hanger ? P.capH + 2 * (P.loopMaj + P.loopTube) - 1.6 : 0);
+  const height = d.R + (P.flat ? d.zFlat : d.R) + (P.hanger ? P.capH + 2 * (P.loopMaj + P.loopTube) - 1.6 : 0);
   if (!errs.length) renderAuto(P, d);
   $('#chips').innerHTML = errs.length ? '' :
-    `<span>Ø <b>${S.P.D} mm</b></span><span>Opening <b>${(2 * d.rb).toFixed(0)} mm</b></span><span>Coupler <b>${d.Hc.toFixed(1)} mm</b> tall</span><span>Overall height <b>${height.toFixed(0)} mm</b></span>`;
+    `<span>Ø <b>${S.P.D} mm</b></span><span>Opening <b>${(2 * d.rb).toFixed(0)} mm</b></span><span>Coupler <b>${d.Hc.toFixed(1)} mm</b> tall</span><span>Overall height <b>${height.toFixed(0)} mm</b></span>${P.flat ? `<span>Flat base <b>Ø${(2 * d.rFlat).toFixed(0)} mm</b></span>` : ''}`;
   if (!errs.length) {
     const fit = G.plateFit(d);
     $('#kxStats').innerHTML = fit.fits ? '' : '<b>Too big for one 260 mm plate.</b> Download the parts separately.';
@@ -1228,14 +1235,14 @@ function renderBatch() {
     <div class="plates">${plates.map((p, i) => `<div class="plate"><b>Plate ${i + 1}</b> · ${p.label}<br>${p.items.length} part${p.items.length > 1 ? 's' : ''} · ${p.swaps ? `~${p.swaps} swaps` : 'no swaps'}${plateSVG(p)}</div>`).join('')}</div>`;
   ex.hidden = false; ex.textContent = `Download batch · ${plates.length} plate files (.zip)`;
 }
-function snapshot() { return { P: { D: S.P.D, hanger: S.P.hanger, fit: S.P.fit, slots: Object.assign({}, S.P.slots) }, texts: structuredClone(S.texts), name: designName(S.texts) }; }
+function snapshot() { return { P: { D: S.P.D, hanger: S.P.hanger, flat: S.P.flat, fit: S.P.fit, slots: Object.assign({}, S.P.slots) }, texts: structuredClone(S.texts), name: designName(S.texts) }; }
 $('#batchCard').addEventListener('click', async (e) => {
   const li = e.target.closest('li[data-id]');
   if (e.target.id === 'bAddNew') { S.batch.push(Object.assign({ id: 'd' + Date.now().toString(36) }, snapshot())); editingId = S.batch[S.batch.length - 1].id; persist(); renderBatch(); $('#bStatus').textContent = 'Added. Change the text and add the next one.'; return; }
   if (e.target.id === 'bUpdate') { const i = S.batch.findIndex(x => x.id === editingId); if (i >= 0) S.batch[i] = Object.assign({ id: editingId }, snapshot()); persist(); renderBatch(); $('#bStatus').textContent = 'Updated.'; return; }
   if (li && e.target.closest('[data-load]')) {
     const dz = S.batch.find(x => x.id === li.dataset.id); if (!dz) return;
-    S.P.D = dz.P.D; S.P.hanger = dz.P.hanger; S.P.fit = dz.P.fit; S.P.slots = Object.assign({}, DEF.P.slots, dz.P.slots);
+    S.P.D = dz.P.D; S.P.hanger = dz.P.hanger; S.P.flat = dz.P.flat !== false; S.P.fit = dz.P.fit; S.P.slots = Object.assign({}, DEF.P.slots, dz.P.slots);
     S.texts = structuredClone(dz.texts); lastD = S.P.D; editingId = dz.id;
     renderBauble(); renderFil(); renderTexts(); schedule(); renderBatch();
     $('#bStatus').textContent = `Loaded “${dz.name}”. Edit it, then Update.`; window.scrollTo({ top: 0, behavior: 'smooth' }); return;
@@ -1260,7 +1267,7 @@ const cleanText = (t) => ({
   depth: num(t && t.depth, 0.6, 2.5, 1), bold: num(t && t.bold, 0, 0.8, 0.2), spacing: num(t && t.spacing, -1, 3, 0), slot: Math.round(num(t && t.slot, 1, 4, 3))
 });
 const cleanSlots = (s) => { const o = {}; for (const k of ['topShell', 'botShell', 'cap', 'coupler']) o[k] = Math.round(num(s && s[k], 1, 4, DEF.P.slots[k])); return o; };
-const cleanP = (P) => ({ D: Math.round(num(P && P.D, 50, 115, 80)), hanger: !(P && P.hanger === false), fit: G.FIT[P && P.fit] ? P.fit : 'standard', slots: cleanSlots(P && P.slots) });
+const cleanP = (P) => ({ D: Math.round(num(P && P.D, 50, 115, 80)), hanger: !(P && P.hanger === false), flat: !(P && P.flat === false), fit: G.FIT[P && P.fit] ? P.fit : 'standard', slots: cleanSlots(P && P.slots) });
 const hex = (c, def) => /^#[0-9a-f]{6}$/i.test(String(c)) ? String(c) : def;
 $('#bLoad').addEventListener('change', async (e) => {
   const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
