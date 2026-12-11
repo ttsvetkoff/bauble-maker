@@ -309,8 +309,57 @@
     return out;
   }
 
+  // ---------- art: vector ornaments, unit size (height ≈ 1), counter-clockwise contours ----------
+  const ccw = (r) => { let a = 0; for (let i = 0; i < r.length; i++) { const p = r[i], q = r[(i + 1) % r.length]; a += p[0] * q[1] - q[0] * p[1]; } return a < 0 ? r.slice().reverse() : r; };
+  const rot = (r, a) => r.map(([x, y]) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)]);
+  const bar = (x0, y0, x1, y1, w) => { const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy), nx = -dy / L * w / 2, ny = dx / L * w / 2; return ccw([[x0 + nx, y0 + ny], [x1 + nx, y1 + ny], [x1 - nx, y1 - ny], [x0 - nx, y0 - ny]]); };
+  const starPoly = (n, ro, ri, a0) => { const r = []; for (let i = 0; i < 2 * n; i++) { const a = a0 + i * Math.PI / n, rr = i % 2 ? ri : ro; r.push([rr * Math.cos(a), rr * Math.sin(a)]); } return ccw(r); };
+  const disc = (cx, cy, rr, n) => { const r = []; for (let i = 0; i < (n || 32); i++) { const a = i / (n || 32) * TAU; r.push([cx + rr * Math.cos(a), cy + rr * Math.sin(a)]); } return r; };
+  const ART = {
+    snowflake: () => {
+      const out = [starPoly(6, 0.13, 0.09, Math.PI / 2)];
+      for (let k = 0; k < 6; k++) {
+        const a = Math.PI / 2 + k * Math.PI / 3, arm = [bar(0, 0, 0.5, 0, 0.075), bar(0.27, 0, 0.42, 0.11, 0.065), bar(0.27, 0, 0.42, -0.11, 0.065), bar(0.12, 0, 0.21, 0.07, 0.06), bar(0.12, 0, 0.21, -0.07, 0.06)];
+        for (const r of arm) out.push(rot(r, a));
+      }
+      return out;
+    },
+    star: () => [starPoly(5, 0.52, 0.21, Math.PI / 2)],
+    sparkle: () => [starPoly(4, 0.5, 0.11, Math.PI / 2), rot(starPoly(4, 0.24, 0.07, Math.PI / 2), Math.PI / 4)],
+    tree: () => [
+      ccw([[-0.36, -0.22], [0.36, -0.22], [0, 0.18]]), ccw([[-0.29, 0.0], [0.29, 0.0], [0, 0.34]]), ccw([[-0.21, 0.18], [0.21, 0.18], [0, 0.5]]),
+      ccw([[-0.07, -0.36], [0.07, -0.36], [0.07, -0.2], [-0.07, -0.2]])
+    ],
+    heart: () => { const r = []; for (let i = 0; i < 64; i++) { const t = i / 64 * TAU; r.push([16 * Math.sin(t) ** 3 / 34, (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 34]); } return [ccw(r)]; },
+    bell: () => {
+      const r = [];
+      for (let i = 0; i <= 24; i++) { const u = i / 24, y = 0.38 - u * 0.7, w = 0.11 + 0.24 * Math.pow(u, 1.6); r.push([w, y]); }
+      r.push([0.36, -0.36], [-0.36, -0.36]);
+      for (let i = 24; i >= 0; i--) { const u = i / 24, y = 0.38 - u * 0.7, w = 0.11 + 0.24 * Math.pow(u, 1.6); r.push([-w, y]); }
+      return [ccw(r), disc(0, 0.41, 0.09, 20), disc(0, -0.41, 0.08, 20)];
+    },
+    gift: () => [ccw([[-0.36, -0.5], [0.36, -0.5], [0.36, 0.12], [-0.36, 0.12]]), ccw([[-0.42, 0.12], [0.42, 0.12], [0.42, 0.28], [-0.42, 0.28]]),
+      ccw([[-0.1, 0.28], [-0.32, 0.48], [-0.38, 0.4], [-0.2, 0.28]]), ccw([[0.1, 0.28], [0.2, 0.28], [0.38, 0.4], [0.32, 0.48]])],
+    holly: () => {
+      const leaf = (a) => { const r = []; for (let i = 0; i <= 20; i++) { const u = i / 20, x = u * 0.5, w = 0.13 * Math.sin(Math.PI * u) * (1 + 0.25 * Math.cos(u * 6 * Math.PI)); r.push([x, w]); } for (let i = 19; i > 0; i--) { const u = i / 20, x = u * 0.5, w = 0.13 * Math.sin(Math.PI * u) * (1 + 0.25 * Math.cos(u * 6 * Math.PI)); r.push([x, -w]); } return ccw(rot(r, a)); };
+      return [leaf(Math.PI * 0.2), leaf(Math.PI * 0.8), leaf(Math.PI * 0.5), disc(-0.08, -0.03, 0.08, 20), disc(0.08, -0.03, 0.08, 20), disc(0, -0.13, 0.08, 20)];
+    }
+  };
+  const ART_LIST = [['snowflake', 'Snowflake'], ['star', 'Star'], ['sparkle', 'Sparkle'], ['tree', 'Tree'], ['bell', 'Bell'], ['gift', 'Gift'], ['holly', 'Holly'], ['heart', 'Heart']];
+  function artLayout(item) {
+    const make = ART[item.art] || ART.snowflake, size = item.size;
+    const raw = make();
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const c of raw) for (const [x, y] of c) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    // size = the art's larger dimension
+    const k = size / Math.max(x1 - x0, y1 - y0), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    const cs = raw.map(c => c.map(([x, y]) => [(x - cx) * k, (y - cy) * k]));
+    return { contours: cs, width: (x1 - x0) * k, height: (y1 - y0) * k, missing: [] };
+  }
+
   // returns flat 2D outline contours (mm) of the text, centered at 0,0
   function layoutText(item, fontSet) {
+    if (item.art) return artLayout(item);
     const lines = String(item.text || '').split('\n');
     const size = item.size, gap = size * (item.lineGap || 1.1);
     const contours = []; let missing = new Set();
@@ -460,7 +509,7 @@
     }
     const groups = {}, infos = [];
     texts.forEach((t, i) => {
-      if (!t.text || !t.text.trim() || !want(t.half === 'bottom' ? 'bottom' : 'top')) { infos.push(null); return; }
+      if (!((t.art) || (t.text && t.text.trim())) || !want(t.half === 'bottom' ? 'bottom' : 'top')) { infos.push(null); return; }
       const r = textMesh(t, fontSets[i] || [], P, d);
       infos.push(r.info);
       if (!r.mesh) return;
@@ -624,5 +673,5 @@
     return g.parts.map(p => { const b = bounds(p.mesh); return [b[2], b[5], p.slot]; });
   }
 
-  root.BaubleGeom = { finishTest, SEAM_DEG, packPlates, swapsFor, spansOf, BED, auto, FIT, calibration, overshootDeg, plateFit, swapEstimate, derive, build, to3MF, printGroups, transform, bounds, signedVolume, merge, layoutText };
+  root.BaubleGeom = { ART_LIST, finishTest, SEAM_DEG, packPlates, swapsFor, spansOf, BED, auto, FIT, calibration, overshootDeg, plateFit, swapEstimate, derive, build, to3MF, printGroups, transform, bounds, signedVolume, merge, layoutText };
 })(typeof window !== 'undefined' ? window : globalThis);

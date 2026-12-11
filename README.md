@@ -7,6 +7,7 @@ Browser app that generates printable, screw-together hollow Christmas baubles wi
 - Set the diameter (50–115 mm). Wall, thread, coupler, cap and loop are sized automatically.
 - Two halves with internal threads, joined by a hidden threaded coupler ring. Both halves print rim-down, no supports.
 - Lettering in 14 fonts (8 with Cyrillic), each placed anywhere on either half.
+- Christmas art (snowflake, star, sparkle, tree, bell, gift, holly, heart) placed like lettering, on either half, in any filament.
 - Lettering lines up across the seam when closed: the top thread is pre-rotated to cancel the tightening overshoot (correction calibrated from a test print and baked in as the default).
 - Both halves print with the side directly behind the lettering (Around = 0°) facing the back of the plate, so the slicer's "Back" Z-seam runs as one line opposite the text.
 - Batch mode: save several personalised designs and download ready-arranged plates (all couplers, all top halves, all bottom halves), packed around the prime tower and grouped by colour so they share filament swaps.
