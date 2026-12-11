@@ -122,19 +122,6 @@ details li{margin:4px 0}
   <h2><span>Bauble</span><span style="font-weight:400">the rest sizes itself</span></h2>
   <div class="card" id="baubleCard"></div>
 
-  <h2>Text alignment</h2>
-  <div class="card" id="alignCard">
-    <p class="kxl">When you tighten a screw thread it turns a little past its designed angle. The app already turns the top thread back by <b id="ovr">…</b> at this size so the lettering lines up. To dial it in exactly for your printer and spool, do this once:</p>
-    <ol class="steps">
-      <li>Print the alignment test: both threaded rims and a coupler, with a degree scale on the bottom rim.</li>
-      <li>Screw the coupler into the bottom rim, then screw the top rim on hand-tight, as you would a real bauble.</li>
-      <li>Read the number the top arrow points at and enter it here.</li>
-    </ol>
-    <button class="ghost wide" id="dlCal">Download alignment test</button>
-    <div class="asg"><label for="calRead">Arrow points at</label><span class="calin"><input type="number" id="calRead" min="-180" max="180" step="5" placeholder="0" inputmode="numeric"><span>°</span><button class="ghost" id="calApply">Apply</button></span></div>
-    <p class="status" id="calState"></p>
-  </div>
-
   <h2>Filaments</h2>
   <div class="card">
     <div class="swatches" id="swatches"></div>
@@ -151,17 +138,11 @@ details li{margin:4px 0}
       <button class="ghost" data-part="bottom">Bottom half</button>
       <button class="ghost" data-part="coupler">Coupler</button>
     </div>
-    <button class="ghost wide" id="dlFinish">Download finish test · lettering band only</button>
     <div class="status" id="status" role="status"></div>
-    <details>
-      <summary>How to close it</summary>
-      <p>Screw the coupler into the bottom half until it stops, put the gift in, then screw the top half on until the rims meet and snug it hand-tight. If the fit is too tight or too loose, change <b>Thread fit</b> above.</p>
-    </details>
   </div>
 
   <h2><span>Batch</span><span id="bCount" style="font-weight:400"></span></h2>
   <div class="card" id="batchCard">
-    <p class="kxl">Save each personalised design here, then download ready-arranged plates: all couplers together, top halves together, bottom halves together. Halves with the same colours share plates, so they share filament swaps.</p>
     <div class="ibtns" id="bBtns"></div>
     <div class="ibtns"><button class="ghost" id="bSave">Export designs (.json)</button><label class="ghost filebtn">Import designs<input type="file" id="bLoad" accept=".json,application/json" hidden></label></div>
     <ul class="blist" id="bList"></ul>
@@ -889,34 +870,15 @@ function renderBauble() {
     <div class="qset"><button class="ghost" data-dset="80">Standard · 80 mm</button><button class="ghost" data-dset="112">Gift card · 112 mm</button></div>
     <label class="tog"><input type="checkbox" id="p-hanger" ${S.P.hanger ? 'checked' : ''}> Cap with hanging loop</label>
     <div class="asg"><span>Thread fit</span><span class="seg" role="group" aria-label="Thread fit">${['snug', 'standard', 'loose'].map(f => `<button data-fit="${f}" aria-pressed="${S.P.fit === f}">${f[0].toUpperCase() + f.slice(1)}</button>`).join('')}</span></div>
-    <table class="auto"><tbody id="autoTbl"></tbody></table>`;
+    <p class="kxl" id="cardFit"></p>`;
   showD();
 }
 function showD() { $('#p-Dv').innerHTML = `${S.P.D}<small> mm</small>`; }
 function renderAuto(P, d) {
-  const rows = [['Radius', `${P.D / 2} mm`], ['Wall', `${P.t} mm (${Math.round(P.t / 0.4)} lines)`], ['Thread', `${P.pitch} mm pitch × ${P.L} mm (${(P.L / P.pitch).toFixed(1)} turns), 60° flanks`],
-    ['Clearance', `${P.clear} mm`], ['Opening', `${(2 * d.rb).toFixed(0)} mm wide`], ['Coupler', `${(2 * (d.rRoot + d.h)).toFixed(0)} × ${d.Hc.toFixed(1)} mm`]];
   // ISO bank card (85.6 × 54 mm) stands on its diagonal inside: needs ~101 mm inside, plus 1.5 mm spare
   const card = d.Ri - Math.hypot(27, 42.8);
-  rows.push(['Gift card', card >= 1.5 ? `Fits (${card.toFixed(1)} mm spare)` : `Doesn't fit: needs 110 mm or more`]);
-  if (P.hanger) rows.push(['Cap', `Ø${P.capR * 2} × ${P.capH} mm, loop ${P.loopTube} mm thick`]);
-  $('#autoTbl').innerHTML = rows.map(r => `<tr><th>${r[0]}</th><td>${r[1]}</td></tr>`).join('');
+  $('#cardFit').innerHTML = card >= 1.5 ? `Gift card <b>fits</b> (${card.toFixed(1)} mm spare).` : `Gift card doesn’t fit: needs 110 mm or more.`;
 }
-function renderAlign(P, d) {
-  $('#ovr').textContent = `${G.overshootDeg(d).toFixed(0)}°`;
-  const deg = P.alignMM / d.p * 360;
-  const isDef = Math.abs(P.alignMM - ALIGN_DEFAULT_MM) < 1e-6;
-  $('#calState').innerHTML = `Correction: ${P.alignMM > 0 ? '+' : ''}${P.alignMM.toFixed(2)} mm of thread (${deg > 0 ? '+' : ''}${deg.toFixed(0)}° at this size)${isDef ? ', the saved default.' : '. <button class="ghost" id="calReset">Back to default</button>'}`;
-}
-$('#calApply').addEventListener('click', () => {
-  const r = parseFloat($('#calRead').value);
-  if (!isFinite(r) || Math.abs(r) > 180) { $('#calState').textContent = 'Enter the number between -180 and 180 that the arrow points at.'; return; }
-  const p = AP().pitch;
-  S.P.alignMM = Math.round((S.P.alignMM - r / 360 * p) * 1000) / 1000;
-  $('#calRead').value = ''; schedule();
-});
-$('#alignCard').addEventListener('click', (e) => { if (e.target.id === 'calReset') { S.P.alignMM = ALIGN_DEFAULT_MM; schedule(); } });
-$('#dlCal').addEventListener('click', () => exportPart('all', 'cal'));
 let lastD = S.P.D;
 function setDiameter(D) {
   const k = D / lastD; lastD = D; S.P.D = D; $('#p-D').value = D; showD();
@@ -1063,10 +1025,9 @@ function rebuild() {
   $('#errs').innerHTML = errs.map(e => `<div class="err">${esc(e)}</div>`).join('');
   $('#dlAll').disabled = !!errs.length;
   document.querySelectorAll('[data-part]').forEach(b => b.disabled = !!errs.length);
-  $('#dlFinish').disabled = !!errs.length;
   const d = result.d;
   const height = 2 * d.R + (P.hanger ? P.capH + 2 * (P.loopMaj + P.loopTube) - 1.6 : 0);
-  if (!errs.length) { renderAuto(P, d); renderAlign(P, d); }
+  if (!errs.length) renderAuto(P, d);
   $('#chips').innerHTML = errs.length ? '' :
     `<span>Ø <b>${S.P.D} mm</b></span><span>Opening <b>${(2 * d.rb).toFixed(0)} mm</b></span><span>Coupler <b>${d.Hc.toFixed(1)} mm</b> tall</span><span>Overall height <b>${height.toFixed(0)} mm</b></span>`;
   if (!errs.length) {
@@ -1092,7 +1053,7 @@ function rebuild() {
 let dlCap = null;
 if (window.claude && window.claude.use) window.claude.use('downloads').then(x => { dlCap = x; }).catch(() => {});
 let lastKind = '';
-const status = (s) => { $('#status').textContent = s; if (lastKind === 'cal') $('#calState').textContent = s; };
+const status = (s) => { $('#status').textContent = s; };
 function baseName() {
   const first = (S.texts.find(t => t.text && t.text.trim()) || { text: '' }).text.split('\n')[0];
   const n = first.normalize('NFC').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 30);
@@ -1101,7 +1062,6 @@ function baseName() {
 async function exportPart(which, kind) {
   const cal = kind === 'cal'; lastKind = kind || '';
   status('Building print-quality mesh…');
-  if (cal) $('#calState').textContent = 'Building the alignment test…';
   await new Promise(r => setTimeout(r, 30));
   const fin = kind === 'finish';
   const fonts = S.texts.map(t => fontSet(t.font));
@@ -1126,7 +1086,6 @@ async function exportPart(which, kind) {
 }
 $('#dlAll').addEventListener('click', () => exportPart('all'));
 document.querySelectorAll('[data-part]').forEach(b => b.addEventListener('click', () => exportPart(b.dataset.part)));
-$('#dlFinish').addEventListener('click', () => exportPart('all', 'finish'));
 
 // ---------- batch ----------
 if (!Array.isArray(S.batch)) S.batch = [];

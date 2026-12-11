@@ -7,8 +7,7 @@ Browser app that generates printable, screw-together hollow Christmas baubles wi
 - Set the diameter (50–115 mm). Wall, thread, coupler, cap and loop are sized automatically.
 - Two halves with internal threads, joined by a hidden threaded coupler ring. Both halves print rim-down, no supports.
 - Lettering in 14 fonts (8 with Cyrillic), each placed anywhere on either half.
-- Lettering lines up across the seam when closed: the top thread is pre-rotated to cancel the tightening overshoot, and a one-time alignment test print (two rims + coupler with a degree scale) lets you dial it in for your printer and spool.
-- Finish test: prints only the band of each half that carries lettering (same orientation, seam and colour swaps as the real halves), to check colour bleed, stringing and the seam in a fraction of the time.
+- Lettering lines up across the seam when closed: the top thread is pre-rotated to cancel the tightening overshoot (correction calibrated from a test print and baked in as the default).
 - Both halves print with the side directly behind the lettering (Around = 0°) facing the back of the plate, so the slicer's "Back" Z-seam runs as one line opposite the text.
 - Batch mode: save several personalised designs and download ready-arranged plates (all couplers, all top halves, all bottom halves), packed around the prime tower and grouped by colour so they share filament swaps.
 - 4 filament slots. Every coloured piece is a separate part named `F1`–`F4` in the 3MF.
