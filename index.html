@@ -195,7 +195,8 @@ details li{margin:4px 0}
   function derive(P) {
     const R = P.D / 2, Ri = R - P.t;
     const h = P.depth, c = P.clear / SA, L = P.L, p = P.pitch;   // c: radial clearance
-    const rFmax = Math.sqrt(R * R - L * L) - P.t;
+    // thread zone keeps the standard wall, so couplers are the same for Standard and Light walls
+    const rFmax = Math.sqrt(R * R - L * L) - (P.tStd || P.t);
     // flat base on the bottom half: sized for a 1 mm skin (8 layers) over the standard-wall inner dome.
     // With a thinner wall the inner dome is cut flat 1 mm under the base (a small hidden bridge), so the base stays the same size.
     const tB = P.tStd || P.t;
