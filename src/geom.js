@@ -246,7 +246,7 @@
       let z0 = lo - 3, z1 = Math.min(hi + 3, d.Ri - 1.5);
       if (z0 < d.zl + 1.5) { z0 = 0; z1 = Math.max(z1, d.zl + 1.5); }
       const shell = shellBand(P, d, sign, z0, z1, opts);
-      const toPrint = half === 'top' ? seamTop : seamBottom;
+      const toPrint = seamFns(res.seamDeg)[half];
       const parts = [{ name: (half === 'top' ? 'Top' : 'Bottom') + ' shell band', mesh: shell, slot: half === 'top' ? sl.topShell : sl.botShell }, ...lett]
         .map(pt => Object.assign({}, pt, { mesh: transform(pt.mesh, (x, y, z) => { const q = toPrint(x, y, z); return [q[0], q[1], q[2] - z0]; }) }));
       groups.push({ name: (half === 'top' ? 'Top' : 'Bottom') + ' finish test', parts });
@@ -530,7 +530,7 @@
       (groups[k] = groups[k] || { half, slot, list: [] }).list.push(r.mesh);
     });
     for (const g of Object.values(groups)) parts.push({ half: g.half, name: (g.half === 'top' ? 'Top' : 'Bottom') + ' lettering', mesh: merge(g.list), slot: g.slot });
-    return { d, errors: [], infos, parts, items };
+    return { d, errors: [], infos, parts, items, seamDeg: chooseSeam(texts, infos) };
   }
 
   // ---------- 3MF ----------
@@ -557,9 +557,27 @@
   // side of the bauble at 180° (directly behind lettering placed at Around = 0°) faces +Y: the seam
   // then runs as one vertical line on the back, opposite the text, on both halves.
   // Bottom half prints rim-down: turned over 180° about Y, then a quarter turn.
-  const seamTop = (x, y, z) => [y, -x, z];
-  const seamBottom = (x, y, z) => [-y, -x, -z];
+  // seamDeg = the side of the bauble that faces +Y (the slicer's "Back" seam). 180 = directly behind text at 0°.
   const SEAM_DEG = 180;
+  const seamFns = (seamDeg) => {
+    const a = (90 - (seamDeg == null ? SEAM_DEG : seamDeg)) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+    // top: rotate so seamDeg → +Y.  bottom: turn over about Y (angle a → 180 − a), then rotate the other way.
+    return { top: (x, y, z) => [x * c - y * s, x * s + y * c, z], bottom: (x, y, z) => { const X = -x, Y = y; return [X * c + Y * s, -X * s + Y * c, -z]; } };
+  };
+  // pick the seam side: 180° unless lettering/art sits there, then the nearest clear gap (both halves share one seam line)
+  function chooseSeam(texts, infos) {
+    const items = [];
+    texts.forEach((t, i) => { const inf = infos[i]; if (inf && inf.span != null) items.push([t.angle, inf.span / 2 + 3]); });
+    const gap = (a, b) => { const x = Math.abs(((a - b) % 360 + 360) % 360); return Math.min(x, 360 - x); };
+    const clear = (a) => items.reduce((m, [ang, hs]) => Math.min(m, gap(a, ang) - hs), Infinity);
+    if (clear(SEAM_DEG) >= 4) return SEAM_DEG;
+    // aim for 10° of bare shell either side (or the widest gap there is), as close to the back as possible
+    const cands = []; for (let a = 0; a < 360; a += 2.5) cands.push([a, clear(a)]);
+    const target = Math.min(10, Math.max(...cands.map(c => c[1]))) - 1e-6;
+    let best = null;
+    for (const [a, c] of cands) if (c >= target && (best == null || gap(a, SEAM_DEG) < gap(best, SEAM_DEG))) best = a;
+    return best;
+  }
 
   // groups: [{name, parts:[{name, mesh, slot}], place:[x,y]}] ; colors: 4 hex strings
   function to3MF(groups, colors, title, names) {
@@ -602,8 +620,9 @@
     const d = res.d, R = d.R, cz = d.seat;
     const pick = (h) => res.parts.filter(p => p.half === h);
     const order = (a, b) => (a.name.includes('shell') || a.name === 'Coupler' ? -1 : 0) - (b.name.includes('shell') || b.name === 'Coupler' ? -1 : 0);
-    const top = { name: 'Bauble top half', parts: pick('top').sort(order).map(p => Object.assign({}, p, { mesh: transform(p.mesh, seamTop) })) };
-    const bot = { name: 'Bauble bottom half', parts: pick('bottom').sort(order).map(p => Object.assign({}, p, { mesh: transform(p.mesh, seamBottom) })) };
+    const sf = seamFns(res.seamDeg);
+    const top = { name: 'Bauble top half', parts: pick('top').sort(order).map(p => Object.assign({}, p, { mesh: transform(p.mesh, sf.top) })) };
+    const bot = { name: 'Bauble bottom half', parts: pick('bottom').sort(order).map(p => Object.assign({}, p, { mesh: transform(p.mesh, sf.bottom) })) };
     const cp = { name: 'Thread coupler', parts: pick('coupler').map(p => Object.assign({}, p, { mesh: transform(p.mesh, (x, y, z) => [x, y, z + cz]) })) };
     const bed = 260, m = 10, gap = 8, C = bed / 2, rc = d.rRoot + d.h;
     top.place = [m + R, m + R]; bot.place = [m + 3 * R + gap, m + R]; cp.place = [bed - m - rc, m + 2 * R + gap + rc];

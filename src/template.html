@@ -518,7 +518,7 @@ function rebuild() {
   const height = d.R + (P.flat ? d.zFlat : d.R) + (P.hanger ? P.capH + 2 * (P.loopMaj + P.loopTube) - 1.6 : 0);
   if (!errs.length) renderAuto(P, d);
   $('#chips').innerHTML = errs.length ? '' :
-    `<span>Ø <b>${S.P.D} mm</b></span><span>Opening <b>${(2 * d.rb).toFixed(0)} mm</b></span><span>Coupler <b>${d.Hc.toFixed(1)} mm</b> tall</span><span>Overall height <b>${height.toFixed(0)} mm</b></span>${P.flat ? `<span>Flat base <b>Ø${(2 * d.rFlat).toFixed(0)} mm</b></span>` : ''}`;
+    `<span>Ø <b>${S.P.D} mm</b></span><span>Opening <b>${(2 * d.rb).toFixed(0)} mm</b></span><span>Coupler <b>${d.Hc.toFixed(1)} mm</b> tall</span><span>Overall height <b>${height.toFixed(0)} mm</b></span>${result && result.seamDeg !== 180 ? `<span>Seam <b>${Math.round(result.seamDeg)}°</b></span>` : ''}${P.flat ? `<span>Flat base <b>Ø${(2 * d.rFlat).toFixed(0)} mm</b></span>` : ''}`;
   if (!errs.length) {
     const fit = G.plateFit(d);
     $('#kxStats').innerHTML = fit.fits ? '' : '<b>Too big for one 260 mm plate.</b> Download the parts separately.';
@@ -529,8 +529,8 @@ function rebuild() {
     const msgs = [];
     if (info) { if (info.missing.length) msgs.push(`This font has no ${info.missing.join(' ')} — pick one marked Кир for Cyrillic.`); for (const m of info.warn) msgs.push((t && t.art ? 'Art ' : 'Text ') + m + '.'); }
     if (t && (t.art || (t.text && t.text.trim()))) {
-      const back = G.SEAM_DEG, off = Math.abs(((t.angle - back) % 360 + 540) % 360 - 180);
-      if (off < 30) msgs.push((t.art ? 'This art' : 'This text') + ' faces the seam side of the print. Rotate it (Around) or expect a seam line through it.');
+      const back = result.seamDeg != null ? result.seamDeg : G.SEAM_DEG, off = Math.abs(((t.angle - back) % 360 + 540) % 360 - 180);
+      if (info && info.span != null && off < info.span / 2 + 2) msgs.push((t.art ? 'This art' : 'This text') + ' faces the seam side of the print. Rotate it (Around) or expect a seam line through it.');
     }
     if (t && t.bold < 0.2 && ['greatvibes', 'dancing', 'marck', 'caveat'].includes(t.font) && t.size < 14) msgs.push('Thin script strokes: set Thicken to 0.25 or more so the 0.4 mm nozzle can print them.');
     w.textContent = msgs.join(' ');
