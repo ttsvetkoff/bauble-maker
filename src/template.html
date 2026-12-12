@@ -393,13 +393,35 @@ function freeAngle(half, order) {
   for (const a of order) if (used.every(u => gap(a, u) >= 40)) return a;
   return order[0];
 }
+// Symmetric art layout: first piece directly opposite the lettering, then pairs every 45° either side
+// (180, 135/225, 90/270 from the text) — up to 5 per half. Top half fills first, then the bottom.
+// Slots that would run into the lettering are skipped.
+function artSpot() {
+  const size = Math.round(S.P.D * 0.2), R = S.P.D / 2;
+  const gap = (a, b) => { const x = Math.abs(((a - b) % 360 + 360) % 360); return Math.min(x, 360 - x); };
+  for (const half of ['top', 'bottom']) {
+    const on = (t) => (t.half === 'bottom' ? 'bottom' : 'top') === half;
+    const texts = S.texts.map((t, i) => [t, i]).filter(([t]) => !t.art && t.text.trim() && on(t));
+    const main = texts[0] ? texts[0][0] : S.texts.find(t => !t.art && t.text.trim());
+    const base = main ? main.angle : 0, lat = main && on(main) ? main.lat : 30;
+    const artHalf = size / (R * Math.cos(lat * Math.PI / 180)) * 90 / Math.PI;
+    for (const off of [180, 135, 225, 90, 270]) {
+      const a = ((base + off) % 360 + 360) % 360;
+      if (S.texts.some(t => t.art && on(t) && gap(t.angle, a) < 20)) continue;          // slot taken
+      if (texts.some(([t, i]) => { const info = result && result.infos && result.infos[i]; const span = info && info.span || 60;
+        return gap(t.angle, a) < span / 2 + artHalf + 3; })) continue;                  // would hit the lettering
+      return { half, lat, angle: a };
+    }
+  }
+  return { half: 'top', lat: 30, angle: freeAngle('top', [60, 300, 120, 240, 30, 330, 90, 270, 0]) };
+}
 function addItem(t) {
   S.texts.push(t); sel = S.texts.length - 1; faceNext = true; selAt = performance.now() + 400;
   renderTexts(); schedule();
   const c = textsEl.querySelector(`.card[data-i="${sel}"]`); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 $('#addArt').addEventListener('click', () => {
-  addItem({ art: 'snowflake', text: '', font: 'lobster', size: Math.round(S.P.D * 0.2), half: 'top', lat: 30, angle: freeAngle('top', [60, 300, 120, 240, 30, 330, 90, 270, 0]), depth: 1, bold: 0.2, spacing: 0, slot: 3 });
+  addItem(Object.assign({ art: 'snowflake', text: '', font: 'lobster', size: Math.round(S.P.D * 0.2), depth: 1, bold: 0.2, spacing: 0, slot: 3 }, artSpot()));
 });
 $('#addText').addEventListener('click', () => {
   addItem({ text: '2026', font: 'moc', size: 12, half: 'top', lat: 26, angle: freeAngle('top', [0, 90, 270, 45, 315, 135, 225]), depth: 1, bold: 0.2, spacing: 0, slot: 3 });
