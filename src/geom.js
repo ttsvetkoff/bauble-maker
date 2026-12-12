@@ -519,16 +519,18 @@
       parts.push({ half: 'top', name: 'Cap and loop', mesh: merge([tipPiece(P, d, 'cap', opts), loop]), slot: sl.cap });
     }
     const groups = {}, infos = [];
+    const items = [];
     texts.forEach((t, i) => {
       if (!((t.art) || (t.text && t.text.trim())) || !want(t.half === 'bottom' ? 'bottom' : 'top')) { infos.push(null); return; }
       const r = textMesh(t, fontSets[i] || [], P, d);
       infos.push(r.info);
       if (!r.mesh) return;
+      items[i] = r.mesh;
       const half = t.half === 'bottom' ? 'bottom' : 'top', slot = t.slot || 2, k = half + slot;
       (groups[k] = groups[k] || { half, slot, list: [] }).list.push(r.mesh);
     });
     for (const g of Object.values(groups)) parts.push({ half: g.half, name: (g.half === 'top' ? 'Top' : 'Bottom') + ' lettering', mesh: merge(g.list), slot: g.slot });
-    return { d, errors: [], infos, parts };
+    return { d, errors: [], infos, parts, items };
   }
 
   // ---------- 3MF ----------

@@ -72,6 +72,8 @@ textarea:focus-visible,button:focus-visible,input:focus-visible{outline:2px soli
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .seg button{border:0;background:none;padding:7px 12px;min-height:36px;cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--pine);color:#fff}
+.chead{display:flex;align-items:baseline;gap:8px;margin:-2px 0 8px;font-size:13px;color:var(--muted)}.chead b{color:var(--ink);font-size:14px}
+.card.sel{border-color:#d9a93a;box-shadow:0 0 0 2px #d9a93a55}
 .tools{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:6px}
 .ghost{border:1px solid var(--line);background:none;border-radius:10px;padding:7px 12px;min-height:38px;cursor:pointer}
 .warn{color:light-dark(#9a1028,#ff9aa8);font-size:13px;margin:6px 0 0}
@@ -680,16 +682,18 @@ details li{margin:4px 0}
       parts.push({ half: 'top', name: 'Cap and loop', mesh: merge([tipPiece(P, d, 'cap', opts), loop]), slot: sl.cap });
     }
     const groups = {}, infos = [];
+    const items = [];
     texts.forEach((t, i) => {
       if (!((t.art) || (t.text && t.text.trim())) || !want(t.half === 'bottom' ? 'bottom' : 'top')) { infos.push(null); return; }
       const r = textMesh(t, fontSets[i] || [], P, d);
       infos.push(r.info);
       if (!r.mesh) return;
+      items[i] = r.mesh;
       const half = t.half === 'bottom' ? 'bottom' : 'top', slot = t.slot || 2, k = half + slot;
       (groups[k] = groups[k] || { half, slot, list: [] }).list.push(r.mesh);
     });
     for (const g of Object.values(groups)) parts.push({ half: g.half, name: (g.half === 'top' ? 'Top' : 'Bottom') + ' lettering', mesh: merge(g.list), slot: g.slot });
-    return { d, errors: [], infos, parts };
+    return { d, errors: [], infos, parts, items };
   }
 
   // ---------- 3MF ----------
@@ -986,8 +990,21 @@ for (const [k] of G.ART_LIST) {
   const lay = G.layoutText({ art: k, size: 20 }, []);
   ART_SVG[k] = `<svg viewBox="-11 -11 22 22" aria-hidden="true"><path fill-rule="nonzero" d="${lay.contours.map(c => 'M' + c.map(([x, y]) => x.toFixed(2) + ' ' + (-y).toFixed(2)).join('L') + 'Z').join('')}"/></svg>`;
 }
+var sel = -1, faceNext = false, selAt = 0;   // selected lettering/art card, and whether to turn the view to it
+const ART_NAME = Object.fromEntries(G.ART_LIST);
+function itemLabel(i) {
+  const t = S.texts[i], n = S.texts.slice(0, i + 1).filter(x => !!x.art === !!t.art).length;
+  return t.art ? 'Art ' + n : 'Text ' + n;
+}
+function itemSub(t) {
+  const what = t.art ? ART_NAME[t.art] : (t.text.trim() ? '“' + esc(t.text.trim().split('\n')[0].slice(0, 24)) + '”' : 'empty');
+  return what + ' · ' + (t.half === 'bottom' ? 'bottom' : 'top') + ' half · ' + Math.round(t.angle) + '°';
+}
+const headHTML = (t, i) => `<div class="chead"><b>${itemLabel(i)}</b><span>${itemSub(t)}</span></div>`;
+function refreshHead(card) { const i = +card.dataset.i; card.querySelector('.chead').outerHTML = headHTML(S.texts[i], i); }
 const artCard = (t, i) => `
-  <div class="card" data-i="${i}">
+  <div class="card${i === sel ? ' sel' : ''}" data-i="${i}">
+    ${headHTML(t, i)}
     <div class="arts" role="group" aria-label="Art">${G.ART_LIST.map(([k, n]) => `<button data-art="${k}" aria-pressed="${t.art === k}">${ART_SVG[k]}${n}</button>`).join('')}</div>
     <div class="tools"><span class="seg" role="group" aria-label="Which half"><button data-half="top" aria-pressed="${t.half === 'top'}">Top half</button><button data-half="bottom" aria-pressed="${t.half === 'bottom'}">Bottom half</button></span>
     <button class="ghost" data-del aria-label="Remove art ${i + 1}">Remove</button></div>
@@ -997,7 +1014,8 @@ const artCard = (t, i) => `
   </div>`;
 function renderTexts() {
   $('#texts').innerHTML = S.texts.map((t, i) => t.art ? artCard(t, i) : `
-  <div class="card" data-i="${i}">
+  <div class="card${i === sel ? ' sel' : ''}" data-i="${i}">
+    ${headHTML(t, i)}
     <textarea rows="2" data-f="text" aria-label="Text ${i + 1}" placeholder="Name or message (Enter for a new line)">${esc(t.text)}</textarea>
     <div class="fonts" role="group" aria-label="Font">${FONTS.map(f => `<button data-font="${f.id}" aria-pressed="${t.font === f.id}" style="font-family:'BM-${f.id}',Outfit" title="${f.name}">${f.sample}${f.cyr ? '<i>Кир</i>' : ''}</button>`).join('')}</div>
     <div class="tools"><span class="seg" role="group" aria-label="Which half"><button data-half="top" aria-pressed="${t.half === 'top'}">Top half</button><button data-half="bottom" aria-pressed="${t.half === 'bottom'}">Bottom half</button></span>
@@ -1011,11 +1029,12 @@ const textsEl = $('#texts');
 textsEl.addEventListener('input', (e) => {
   const card = e.target.closest('.card'); if (!card) return;
   const t = S.texts[+card.dataset.i];
-  if (e.target.dataset.f === 'text') { t.text = e.target.value; schedule(); return; }
+  if (e.target.dataset.f === 'text') { t.text = e.target.value; refreshHead(card); schedule(); return; }
   if (e.target.type === 'range') {
     const k = e.target.dataset.k, def = TEXTROWS.find(r => r[0] === k);
     t[k] = parseFloat(e.target.value);
     e.target.nextElementSibling.innerHTML = fmtv(t[k], def[5]) + (def[5] === 'mm' ? '<small> mm</small>' : '');
+    if (k === 'angle') refreshHead(card);
     schedule();
   }
 });
@@ -1023,20 +1042,41 @@ textsEl.addEventListener('click', (e) => {
   const card = e.target.closest('.card'); if (!card) return;
   const i = +card.dataset.i, t = S.texts[i];
   const ab = e.target.closest('[data-art]');
-  if (ab) { t.art = ab.dataset.art; card.querySelectorAll('[data-art]').forEach(b => b.setAttribute('aria-pressed', b === ab)); schedule(); return; }
+  if (ab) { t.art = ab.dataset.art; card.querySelectorAll('[data-art]').forEach(b => b.setAttribute('aria-pressed', b === ab)); refreshHead(card); schedule(); return; }
   const fb = e.target.closest('[data-font]'), hb = e.target.closest('[data-half]'), sb = e.target.closest('[data-slot]');
   if (sb) { t.slot = +sb.dataset.slot; sb.parentNode.querySelectorAll('[data-slot]').forEach(b => b.setAttribute('aria-pressed', b === sb)); schedule(); }
   else if (fb) { t.font = fb.dataset.font; card.querySelectorAll('[data-font]').forEach(b => b.setAttribute('aria-pressed', b === fb)); schedule(); }
-  else if (hb) { t.half = hb.dataset.half; card.querySelectorAll('[data-half]').forEach(b => b.setAttribute('aria-pressed', b === hb)); schedule(); }
-  else if (e.target.closest('[data-del]')) { S.texts.splice(i, 1); renderTexts(); schedule(); }
+  else if (hb) { t.half = hb.dataset.half; card.querySelectorAll('[data-half]').forEach(b => b.setAttribute('aria-pressed', b === hb)); refreshHead(card); faceNext = true; schedule(); }
+  else if (e.target.closest('[data-del]')) { S.texts.splice(i, 1); sel = -1; renderTexts(); schedule(); }
 });
-$('#addArt').addEventListener('click', () => {
-  S.texts.push({ art: 'snowflake', text: '', font: 'lobster', size: Math.round(S.P.D * 0.2), half: 'top', lat: 30, angle: 90, depth: 1, bold: 0.2, spacing: 0, slot: 3 });
+// the card you touch is the one highlighted on the bauble
+textsEl.addEventListener('focusin', (e) => { const c = e.target.closest('.card'); if (c) select(+c.dataset.i); });
+textsEl.addEventListener('pointerdown', (e) => { const c = e.target.closest('.card'); if (c && !e.target.closest('[data-del]')) select(+c.dataset.i); });
+function select(i, face = true) {
+  if (i === sel) return;
+  sel = i;
+  textsEl.querySelectorAll('.card').forEach(c => c.classList.toggle('sel', +c.dataset.i === sel));
+  if (face) faceNext = true;
+  selAt = performance.now();
+  draw(false);
+}
+// a free spot for a new item: away from other items on that half and from the seam at the back
+function freeAngle(half, order) {
+  const used = S.texts.filter(t => (t.half === 'bottom' ? 'bottom' : 'top') === half).map(t => t.angle);
+  const gap = (a, b) => { const x = Math.abs(((a - b) % 360 + 360) % 360); return Math.min(x, 360 - x); };
+  for (const a of order) if (used.every(u => gap(a, u) >= 40)) return a;
+  return order[0];
+}
+function addItem(t) {
+  S.texts.push(t); sel = S.texts.length - 1; faceNext = true; selAt = performance.now() + 400;
   renderTexts(); schedule();
+  const c = textsEl.querySelector(`.card[data-i="${sel}"]`); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+$('#addArt').addEventListener('click', () => {
+  addItem({ art: 'snowflake', text: '', font: 'lobster', size: Math.round(S.P.D * 0.2), half: 'top', lat: 30, angle: freeAngle('top', [60, 300, 120, 240, 30, 330, 90, 270, 0]), depth: 1, bold: 0.2, spacing: 0, slot: 3 });
 });
 $('#addText').addEventListener('click', () => {
-  S.texts.push({ text: '2026', font: 'moc', size: 12, half: 'top', lat: 26, angle: 180, depth: 1, bold: 0.2, spacing: 0, slot: 3 });
-  renderTexts(); schedule();
+  addItem({ text: '2026', font: 'moc', size: 12, half: 'top', lat: 26, angle: freeAngle('top', [0, 90, 270, 45, 315, 135, 225]), depth: 1, bold: 0.2, spacing: 0, slot: 3 });
 });
 
 // ---------- three ----------
@@ -1062,6 +1102,7 @@ const clip = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 const mats = S.fil.map(c => new THREE.MeshPhysicalMaterial({ color: c, metalness: 0.15, roughness: 0.3, clearcoat: 0.5, side: THREE.DoubleSide }));
 const grid = new THREE.GridHelper(260, 13, 0x6f9f8c, 0x2c5a4a); grid.rotation.x = Math.PI / 2; grid.visible = false; scene.add(grid);
 const root = new THREE.Group(); scene.add(root);
+const hiMat = new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
 function toGeo(m) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(m.pos, 3));
@@ -1080,7 +1121,7 @@ function draw(reframe) {
   for (const c of [...root.children]) { root.remove(c); c.geometry && c.geometry.dispose(); }
   if (!result || result.errors.length) return;
   const d = result.d, cut = view === 'cut';
-  for (const m of mats) { m.clippingPlanes = cut ? [clip] : []; m.needsUpdate = true; }
+  for (const m of [...mats, hiMat]) { m.clippingPlanes = cut ? [clip] : []; m.needsUpdate = true; }
   const add = (mesh, slot, x = 0, y = 0, z = 0) => { if (!mesh) return; const o = new THREE.Mesh(toGeo(mesh), mats[slot - 1]); o.position.set(x, y, z); root.add(o); };
   grid.visible = view === 'plate';
   if (view === 'plate') {
@@ -1088,6 +1129,21 @@ function draw(reframe) {
   } else {
     const lift = view === 'open' ? d.R * 1.35 : 0, cl = view === 'open' ? d.seat * 0.35 : 0;
     for (const pt of result.parts) add(pt.mesh, pt.slot, 0, 0, pt.half === 'top' ? lift : pt.half === 'coupler' ? cl : 0);
+    // highlight the lettering/art whose card is selected
+    const it = sel >= 0 && result.items && result.items[sel];
+    if (it) {
+      const t = S.texts[sel], o = new THREE.Mesh(toGeo(it), hiMat);
+      o.position.z = t && t.half === 'bottom' ? 0 : lift; root.add(o);
+      if (faceNext && !reframe) {
+        faceNext = false;
+        const c = new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3()), tgt = controls.target.clone();
+        const dir = c.clone().sub(new THREE.Vector3(0, 0, o.position.z + (t.half === 'bottom' ? -d.R * 0.15 : d.R * 0.15)));
+        dir.z = dir.z * 0.6; dir.normalize();
+        controls.autoRotate = false;
+        const dist = camera.position.distanceTo(tgt);
+        camera.position.copy(tgt).add(dir.multiplyScalar(dist));
+      }
+    }
   }
   const key = view + Math.round(d.R);
   if (reframe || key !== framedFor) {
@@ -1098,7 +1154,7 @@ function draw(reframe) {
     controls.target.copy(sph.center); camera.position.copy(sph.center).add(dir.normalize().multiplyScalar(dist));
   }
 }
-(function loop() { requestAnimationFrame(loop); controls.update(); renderer.render(scene, camera); })();
+(function loop() { requestAnimationFrame(loop); hiMat.opacity = 0.15 + 0.5 * Math.max(0, 1 - (performance.now() - selAt) / 1800); controls.update(); renderer.render(scene, camera); })();
 
 // ---------- rebuild ----------
 let timer = 0;
