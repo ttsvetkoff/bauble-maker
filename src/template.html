@@ -73,6 +73,8 @@ textarea:focus-visible,button:focus-visible,input:focus-visible{outline:2px soli
 .seg button{border:0;background:none;padding:7px 12px;min-height:36px;cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--pine);color:#fff}
 .chead{display:flex;align-items:baseline;gap:8px;margin:-2px 0 8px;font-size:13px;color:var(--muted)}.chead b{color:var(--ink);font-size:14px}
+.picker{display:flex;gap:6px;align-items:center;margin-bottom:10px}.picker select{flex:1;min-width:0;min-height:40px;border:1px solid var(--line);border-radius:10px;padding:6px 10px;background:var(--field);color:inherit;font-size:15px}.picker button{min-width:40px;font-size:20px;line-height:1}
+#texts .card:not(.sel){display:none}
 .card.sel{border-color:#d9a93a;box-shadow:0 0 0 2px #d9a93a55}
 .tools{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:6px}
 .ghost{border:1px solid var(--line);background:none;border-radius:10px;padding:7px 12px;min-height:38px;cursor:pointer}
@@ -120,6 +122,7 @@ details li{margin:4px 0}
 </style>
 <aside class="panel" id="panel">
   <h2><span>Lettering &amp; art</span><span><button class="ghost" id="addArt">Add art</button> <button class="ghost" id="addText">Add text</button></span></h2>
+  <div class="picker" id="picker"><button class="ghost" id="prevItem" aria-label="Previous piece">‹</button><select id="itemSel" aria-label="Piece to edit"></select><button class="ghost" id="nextItem" aria-label="Next piece">›</button></div>
   <div id="texts"></div>
 
   <h2><span>Bauble</span><span style="font-weight:400">the rest sizes itself</span></h2>
@@ -311,7 +314,7 @@ function itemSub(t) {
   return what + ' · ' + (t.half === 'bottom' ? 'bottom' : 'top') + ' half · ' + Math.round(t.angle) + '°';
 }
 const headHTML = (t, i) => `<div class="chead"><b>${itemLabel(i)}</b><span>${itemSub(t)}</span></div>`;
-function refreshHead(card) { const i = +card.dataset.i; card.querySelector('.chead').outerHTML = headHTML(S.texts[i], i); }
+function refreshHead(card) { const i = +card.dataset.i; card.querySelector('.chead').outerHTML = headHTML(S.texts[i], i); renderPicker(); }
 const artCard = (t, i) => `
   <div class="card${i === sel ? ' sel' : ''}" data-i="${i}">
     ${headHTML(t, i)}
@@ -323,6 +326,8 @@ const artCard = (t, i) => `
     <p class="warn" data-warn></p>
   </div>`;
 function renderTexts() {
+  if (sel >= S.texts.length) sel = S.texts.length - 1;
+  if (sel < 0 && S.texts.length) sel = 0;
   $('#texts').innerHTML = S.texts.map((t, i) => t.art ? artCard(t, i) : `
   <div class="card${i === sel ? ' sel' : ''}" data-i="${i}">
     ${headHTML(t, i)}
@@ -334,7 +339,17 @@ function renderTexts() {
     ${TEXTROWS.map(r => rowHTML(...r, t[r[0]], 't' + i)).join('')}
     <p class="warn" data-warn></p>
   </div>`).join('') || '<p class="status">No lettering or art yet. Add some above.</p>';
+  renderPicker();
 }
+function renderPicker() {
+  const el = $('#itemSel');
+  el.innerHTML = S.texts.map((t, i) => `<option value="${i}">${itemLabel(i)} · ${itemSub(t).replace(/<[^>]*>/g, '')}</option>`).join('');
+  el.value = String(sel);
+  $('#picker').hidden = S.texts.length < 2;
+}
+$('#itemSel').addEventListener('change', (e) => select(+e.target.value));
+$('#prevItem').addEventListener('click', () => S.texts.length && select((sel - 1 + S.texts.length) % S.texts.length));
+$('#nextItem').addEventListener('click', () => S.texts.length && select((sel + 1) % S.texts.length));
 const textsEl = $('#texts');
 textsEl.addEventListener('input', (e) => {
   const card = e.target.closest('.card'); if (!card) return;
@@ -357,7 +372,7 @@ textsEl.addEventListener('click', (e) => {
   if (sb) { t.slot = +sb.dataset.slot; sb.parentNode.querySelectorAll('[data-slot]').forEach(b => b.setAttribute('aria-pressed', b === sb)); schedule(); }
   else if (fb) { t.font = fb.dataset.font; card.querySelectorAll('[data-font]').forEach(b => b.setAttribute('aria-pressed', b === fb)); schedule(); }
   else if (hb) { t.half = hb.dataset.half; card.querySelectorAll('[data-half]').forEach(b => b.setAttribute('aria-pressed', b === hb)); refreshHead(card); faceNext = true; schedule(); }
-  else if (e.target.closest('[data-del]')) { S.texts.splice(i, 1); sel = -1; renderTexts(); schedule(); }
+  else if (e.target.closest('[data-del]')) { S.texts.splice(i, 1); sel = Math.min(i, S.texts.length - 1); faceNext = true; selAt = performance.now(); renderTexts(); schedule(); }
 });
 // the card you touch is the one highlighted on the bauble
 textsEl.addEventListener('focusin', (e) => { const c = e.target.closest('.card'); if (c) select(+c.dataset.i); });
@@ -366,6 +381,7 @@ function select(i, face = true) {
   if (i === sel) return;
   sel = i;
   textsEl.querySelectorAll('.card').forEach(c => c.classList.toggle('sel', +c.dataset.i === sel));
+  $('#itemSel').value = String(sel);
   if (face) faceNext = true;
   selAt = performance.now();
   draw(false);
