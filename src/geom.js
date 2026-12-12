@@ -571,9 +571,9 @@
     const gap = (a, b) => { const x = Math.abs(((a - b) % 360 + 360) % 360); return Math.min(x, 360 - x); };
     const clear = (a) => items.reduce((m, [ang, hs]) => Math.min(m, gap(a, ang) - hs), Infinity);
     if (clear(SEAM_DEG) >= 4) return SEAM_DEG;
-    // aim for 10° of bare shell either side (or the widest gap there is), as close to the back as possible
+    // aim for 6° (about 4 mm on an 80 mm bauble) of bare shell either side, or the widest gap there is, as close to the back as possible
     const cands = []; for (let a = 0; a < 360; a += 2.5) cands.push([a, clear(a)]);
-    const target = Math.min(10, Math.max(...cands.map(c => c[1]))) - 1e-6;
+    const target = Math.min(6, Math.max(...cands.map(c => c[1]))) - 1e-6;
     let best = null;
     for (const [a, c] of cands) if (c >= target && (best == null || gap(a, SEAM_DEG) < gap(best, SEAM_DEG))) best = a;
     return best;

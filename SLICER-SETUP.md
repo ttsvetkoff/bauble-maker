@@ -303,7 +303,7 @@ Colour swaps happen once per layer, however many parts are on the plate, so prin
 | Tip | Why |
 |---|---|
 | Keep each colour in the same filament slot across every design | All designs then share the same four slots, so any mix can go on one plate |
-| Use the same *From seam* and similar *Letter size* for the lettering | The lettering on every half sits in the same layers, so its swaps are shared |
+| Use the same *Height* and similar *Letter size* for the lettering | The lettering on every half sits in the same layers, so its swaps are shared |
 | Fewer different colours per plate | Every extra colour in a layer costs a swap on that layer. Bauble Maker groups halves with matching colours onto the same plates |
 | Print the couplers plate first | No swaps at all, and it confirms the thread fit before the long prints |
 | Prove one full bauble before batching | A problem mid-print hits every half on the plate |

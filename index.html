@@ -121,7 +121,7 @@ details li{margin:4px 0}
 .err{background:light-dark(#fff1f3,#2a1418);border:1px solid var(--red);border-radius:12px;padding:10px 12px;font-size:14px;margin-bottom:10px}
 </style>
 <aside class="panel" id="panel">
-  <h2><span>Lettering &amp; art</span><span><button class="ghost" id="addArt">Add art</button> <button class="ghost" id="addText">Add text</button></span></h2>
+  <h2><span>Lettering &amp; art</span><span><button class="ghost" id="undo" disabled title="Undo the last add, remove or apply">Undo</button> <button class="ghost" id="addArt">Add art</button> <button class="ghost" id="addText">Add text</button></span></h2>
   <div class="picker" id="picker"><button class="ghost" id="prevItem" aria-label="Previous piece">‹</button><select id="itemSel" aria-label="Piece to edit"></select><button class="ghost" id="nextItem" aria-label="Next piece">›</button></div>
   <div id="texts"></div>
 
@@ -737,9 +737,9 @@ details li{margin:4px 0}
     const gap = (a, b) => { const x = Math.abs(((a - b) % 360 + 360) % 360); return Math.min(x, 360 - x); };
     const clear = (a) => items.reduce((m, [ang, hs]) => Math.min(m, gap(a, ang) - hs), Infinity);
     if (clear(SEAM_DEG) >= 4) return SEAM_DEG;
-    // aim for 10° of bare shell either side (or the widest gap there is), as close to the back as possible
+    // aim for 6° (about 4 mm on an 80 mm bauble) of bare shell either side, or the widest gap there is, as close to the back as possible
     const cands = []; for (let a = 0; a < 360; a += 2.5) cands.push([a, clear(a)]);
-    const target = Math.min(10, Math.max(...cands.map(c => c[1]))) - 1e-6;
+    const target = Math.min(6, Math.max(...cands.map(c => c[1]))) - 1e-6;
     let best = null;
     for (const [a, c] of cands) if (c >= target && (best == null || gap(a, SEAM_DEG) < gap(best, SEAM_DEG))) best = a;
     return best;
@@ -944,7 +944,7 @@ const persist = () => { try { localStorage.setItem('bauble-maker-v4', JSON.strin
 
 // ---------- controls ----------
 const TEXTROWS = [
-  ['size', 'Letter size', 4, 30, 0.5, 'mm'], ['lat', 'From seam', 5, 75, 1, '°'], ['angle', 'Around', 0, 359, 1, '°'],
+  ['size', 'Letter size', 4, 30, 0.5, 'mm'], ['lat', 'Height', 5, 75, 1, '°'], ['angle', 'Around', 0, 359, 1, '°'],
   ['depth', 'Raised by', 0.6, 2.5, 0.1, 'mm'], ['bold', 'Thicken', 0, 0.8, 0.05, 'mm'], ['spacing', 'Spacing', -1, 3, 0.1, 'mm']
 ];
 const fmtv = (v, u) => (Math.round(v * 100) / 100) + (u === '°' ? '°' : '');
@@ -1029,7 +1029,7 @@ const artCard = (t, i) => `
     ${headHTML(t, i)}
     <div class="arts" role="group" aria-label="Art">${G.ART_LIST.map(([k, n]) => `<button data-art="${k}" aria-pressed="${t.art === k}">${ART_SVG[k]}${n}</button>`).join('')}</div>
     <div class="tools"><span class="seg" role="group" aria-label="Which half"><button data-half="top" aria-pressed="${t.half === 'top'}">Top half</button><button data-half="bottom" aria-pressed="${t.half === 'bottom'}">Bottom half</button></span>
-    <button class="ghost" data-del aria-label="Remove art ${i + 1}">Remove</button></div>
+    <span><button class="ghost" data-all title="Copy shape, filament, size, raised and thicken to every art piece, and height to art on this half">Apply to all art</button> <button class="ghost" data-del aria-label="Remove art ${i + 1}">Remove</button></span></div>
     <div class="asg"><span>Filament</span>${filHTML(t.slot, 'Art ' + (i + 1) + ' filament')}</div>
     ${TEXTROWS.filter(r => r[0] !== 'spacing').map(r => rowHTML(r[0], r[0] === 'size' ? 'Art size' : r[1], ...r.slice(2), t[r[0]], 't' + i)).join('')}
     <p class="warn" data-warn></p>
@@ -1081,7 +1081,13 @@ textsEl.addEventListener('click', (e) => {
   if (sb) { t.slot = +sb.dataset.slot; sb.parentNode.querySelectorAll('[data-slot]').forEach(b => b.setAttribute('aria-pressed', b === sb)); schedule(); }
   else if (fb) { t.font = fb.dataset.font; card.querySelectorAll('[data-font]').forEach(b => b.setAttribute('aria-pressed', b === fb)); schedule(); }
   else if (hb) { t.half = hb.dataset.half; card.querySelectorAll('[data-half]').forEach(b => b.setAttribute('aria-pressed', b === hb)); refreshHead(card); faceNext = true; schedule(); }
-  else if (e.target.closest('[data-del]')) { S.texts.splice(i, 1); sel = Math.min(i, S.texts.length - 1); faceNext = true; selAt = performance.now(); renderTexts(); schedule(); }
+  else if (e.target.closest('[data-all]')) {
+    pushUndo();
+    const h = (x) => x.half === 'bottom' ? 'bottom' : 'top';
+    for (const o of S.texts) if (o.art && o !== t) { Object.assign(o, { art: t.art, slot: t.slot, size: t.size, depth: t.depth, bold: t.bold }); if (h(o) === h(t)) o.lat = t.lat; }
+    renderTexts(); schedule();
+  }
+  else if (e.target.closest('[data-del]')) { pushUndo(); S.texts.splice(i, 1); sel = Math.min(i, S.texts.length - 1); faceNext = true; selAt = performance.now(); renderTexts(); schedule(); }
 });
 // the card you touch is the one highlighted on the bauble
 textsEl.addEventListener('focusin', (e) => { const c = e.target.closest('.card'); if (c) select(+c.dataset.i); });
@@ -1112,7 +1118,8 @@ function artSpot() {
     const on = (t) => (t.half === 'bottom' ? 'bottom' : 'top') === half;
     const texts = S.texts.map((t, i) => [t, i]).filter(([t]) => !t.art && t.text.trim() && on(t));
     const main = texts[0] ? texts[0][0] : S.texts.find(t => !t.art && t.text.trim());
-    const base = main ? main.angle : 0, lat = main && on(main) ? main.lat : 30;
+    const lastArt = [...S.texts].reverse().find(t => t.art && on(t));
+    const base = main ? main.angle : 0, lat = lastArt ? lastArt.lat : main && on(main) ? main.lat : 30;
     const artHalf = size / (R * Math.cos(lat * Math.PI / 180)) * 90 / Math.PI;
     for (const off of [180, 135, 225, 90, 270]) {
       const a = ((base + off) % 360 + 360) % 360;
@@ -1124,13 +1131,24 @@ function artSpot() {
   }
   return { half: 'top', lat: 30, angle: freeAngle('top', [60, 300, 120, 240, 30, 330, 90, 270, 0]) };
 }
+const undoStack = [];
+function pushUndo() { undoStack.push({ texts: structuredClone(S.texts), sel }); if (undoStack.length > 30) undoStack.shift(); $('#undo').disabled = false; }
+$('#undo').addEventListener('click', () => {
+  const u = undoStack.pop(); if (!u) return;
+  S.texts = u.texts; sel = u.sel; faceNext = true; selAt = performance.now();
+  $('#undo').disabled = !undoStack.length;
+  renderTexts(); schedule();
+});
 function addItem(t) {
+  pushUndo();
   S.texts.push(t); sel = S.texts.length - 1; faceNext = true; selAt = performance.now() + 400;
   renderTexts(); schedule();
   const c = textsEl.querySelector(`.card[data-i="${sel}"]`); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 $('#addArt').addEventListener('click', () => {
-  addItem(Object.assign({ art: 'snowflake', text: '', font: 'lobster', size: Math.round(S.P.D * 0.2), depth: 1, bold: 0.2, spacing: 0, slot: 3 }, artSpot()));
+  const prev = [...S.texts].reverse().find(x => x.art);   // new art looks like the last art piece
+  addItem(Object.assign({ art: 'snowflake', text: '', font: 'lobster', size: Math.round(S.P.D * 0.2), depth: 1, bold: 0.2, spacing: 0, slot: 3 },
+    prev ? { art: prev.art, slot: prev.slot, size: prev.size, depth: prev.depth, bold: prev.bold } : {}, artSpot()));
 });
 $('#addText').addEventListener('click', () => {
   addItem({ text: '2026', font: 'moc', size: 12, half: 'top', lat: 26, angle: freeAngle('top', [0, 90, 270, 45, 315, 135, 225]), depth: 1, bold: 0.2, spacing: 0, slot: 3 });
