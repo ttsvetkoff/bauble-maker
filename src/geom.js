@@ -530,7 +530,8 @@
       (groups[k] = groups[k] || { half, slot, list: [] }).list.push(r.mesh);
     });
     for (const g of Object.values(groups)) parts.push({ half: g.half, name: (g.half === 'top' ? 'Top' : 'Bottom') + ' lettering', mesh: merge(g.list), slot: g.slot });
-    return { d, errors: [], infos, parts, items, seamDeg: chooseSeam(texts, infos) };
+    // seam always at the back (180°, directly behind text at Around 0°) — through any art there, so it's in the same place on every bauble
+    return { d, errors: [], infos, parts, items, seamDeg: SEAM_DEG };
   }
 
   // ---------- 3MF ----------

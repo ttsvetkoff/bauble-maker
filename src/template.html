@@ -548,7 +548,7 @@ function rebuild() {
     if (info) { if (info.missing.length) msgs.push(`This font has no ${info.missing.join(' ')} — pick one marked Кир for Cyrillic.`); for (const m of info.warn) msgs.push((t && t.art ? 'Art ' : 'Text ') + m + '.'); }
     if (t && (t.art || (t.text && t.text.trim()))) {
       const back = result.seamDeg != null ? result.seamDeg : G.SEAM_DEG, off = Math.abs(((t.angle - back) % 360 + 540) % 360 - 180);
-      if (info && info.span != null && off < info.span / 2 + 2) msgs.push((t.art ? 'This art' : 'This text') + ' faces the seam side of the print. Rotate it (Around) or expect a seam line through it.');
+      if (!t.art && info && info.span != null && off < info.span / 2 + 2) msgs.push('This text sits on the seam line at the back. Rotate it (Around) or expect a seam line through it.');
     }
     if (t && t.bold < 0.2 && ['greatvibes', 'dancing', 'marck', 'caveat'].includes(t.font) && t.size < 14) msgs.push('Thin script strokes: set Thicken to 0.25 or more so the 0.4 mm nozzle can print them.');
     w.textContent = msgs.join(' ');
