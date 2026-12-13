@@ -24,6 +24,7 @@
       D, t, tStd, wall: S.wall === 'light' ? 'light' : 'standard', pitch, depth, L, tc, clear: FIT[S.fit] || FIT.standard,
       hanger: S.hanger !== false,
       flat: S.flat !== false,
+      band: ['ring', 'dots'].includes(S.band) ? S.band : 'none', bandHalf: S.bandHalf === 'bottom' ? 'bottom' : 'top',
       capR: clamp(snap(D * 0.075, 0.5), 4.5, 8), capH: clamp(snap(D * 0.05, 0.5), 3, 6),
       loopTube: D <= 60 ? 1.6 : D <= 95 ? 1.8 : 2.0, loopMaj: D <= 60 ? 4.2 : D <= 95 ? 4.6 : 5.4,
       slots: S.slots, alignMM: +S.alignMM || 0
@@ -341,6 +342,7 @@
       ccw([[-0.36, -0.22], [0.36, -0.22], [0, 0.18]]), ccw([[-0.29, 0.0], [0.29, 0.0], [0, 0.34]]), ccw([[-0.21, 0.18], [0.21, 0.18], [0, 0.5]]),
       ccw([[-0.07, -0.36], [0.07, -0.36], [0.07, -0.2], [-0.07, -0.2]])
     ],
+    dot: () => [disc(0, 0, 0.5, 24)],
     heart: () => { const r = []; for (let i = 0; i < 64; i++) { const t = i / 64 * TAU; r.push([16 * Math.sin(t) ** 3 / 34, (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 34]); } return [ccw(r)]; },
     bell: () => {
       const r = [];
@@ -577,7 +579,7 @@
     const d = derive(P);
     if (d.errors.length) return { d, errors: d.errors };
     const opts = quality === 'export' ? { N: 200, dz: 0.08, dA: 1.5 * Math.PI / 180 } : quality === 'draft' ? { N: 48, dz: 0.5, dA: 8 * Math.PI / 180 } : { N: 112, dz: 0.16, dA: 3 * Math.PI / 180 };
-    const sl = Object.assign({ topShell: 1, botShell: 1, cap: 3, coupler: 3 }, P.slots || {});
+    const sl = Object.assign({ topShell: 1, botShell: 1, cap: 3, coupler: 3, band: 4 }, P.slots || {});
     const want = (h) => !only || only === h;
     const parts = [];
     if (want('top')) parts.push({ half: 'top', name: 'Top shell', mesh: half(P, d, 1, opts), slot: sl.topShell });
@@ -590,10 +592,31 @@
       parts.push({ half: 'top', name: 'Cap and loop', mesh: merge([tipPiece(P, d, 'cap', opts), loop]), slot: sl.cap });
     }
     const groups = {}, infos = [];
+    // joint band: a raised ring or a row of dots just beside the joint, on one half only (needs no alignment)
+    let bandTop = 0;
+    if (P.band && P.band !== 'none' && want(P.bandHalf)) {
+      const sign = P.bandHalf === 'bottom' ? -1 : 1, R = d.R, slot = sl.band || 4, sink = Math.min(0.6, P.t * 0.4), dep = 1;
+      let mesh;
+      if (P.band === 'ring') {
+        const z0 = 2.2, z1 = z0 + dep + Math.max(1.6, R * 0.045);
+        const rows = [{ r: Math.sqrt(R * R - z0 * z0) - sink, z: z0 }, { r: Math.sqrt((R + dep) ** 2 - (z0 + dep) ** 2), z: z0 + dep }, { r: Math.sqrt((R + dep) ** 2 - z1 * z1), z: z1 }, { r: Math.sqrt(R * R - z1 * z1) - sink, z: z1 }];
+        mesh = orient(revolve(rows.map(r => ({ r: r.r, z: sign * r.z })), opts.N)); bandTop = z1;
+      } else {
+        const dia = Math.max(2.2, R * 0.065), zc = 2.2 + dia / 2, lat = Math.asin(zc / R) * 180 / Math.PI;
+        bandTop = zc + dia / 2;
+        const n = Math.max(12, Math.round(TAU * R * Math.cos(zc / R) / (dia * 3.2)));
+        mesh = merge(Array.from({ length: n }, (_, k) => textMesh({ art: 'dot', size: dia, half: P.bandHalf, lat, angle: (k + 0.5) * 360 / n, depth: dep, bold: 0 }, [], P, d).mesh));
+      }
+      parts.push({ half: P.bandHalf, name: (P.bandHalf === 'top' ? 'Top' : 'Bottom') + ' joint band', mesh, slot });
+    }
     const items = [];
     texts.forEach((t, i) => {
       if (!((t.art) || (t.text && t.text.trim())) || !want(t.half === 'bottom' ? 'bottom' : 'top')) { infos.push(null); return; }
       const r = textMesh(t, fontSets[i] || [], P, d);
+      if (r.mesh && P.band && P.band !== 'none' && (t.half === 'bottom' ? 'bottom' : 'top') === P.bandHalf) {
+        const b = bounds(r.mesh), zLow = t.half === 'bottom' ? -b[5] : b[2];
+        if (zLow < bandTop + 0.5) r.info.warn.push('runs into the joint band — raise it (Height)');
+      }
       infos.push(r.info);
       if (!r.mesh) return;
       items[i] = r.mesh;
