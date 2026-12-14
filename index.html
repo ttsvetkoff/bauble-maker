@@ -1169,7 +1169,7 @@ function renderTexts() {
     <textarea rows="2" data-f="text" aria-label="Text ${i + 1}" placeholder="Name or message (Enter for a new line)">${esc(t.text)}</textarea>
     <div class="fonts" role="group" aria-label="Font">${FONTS.map(f => `<button data-font="${f.id}" aria-pressed="${t.font === f.id}" style="font-family:'BM-${f.id}',Outfit" title="${f.name}">${f.sample}${f.cyr ? '<i>Кир</i>' : ''}</button>`).join('')}</div>
     <div class="tools"><span class="seg" role="group" aria-label="Which half"><button data-half="top" aria-pressed="${t.half === 'top'}">Top half</button><button data-half="bottom" aria-pressed="${t.half === 'bottom'}">Bottom half</button></span>
-    <button class="ghost" data-del aria-label="Remove text ${i + 1}">Remove</button></div>
+    <span><button class="ghost" data-all title="Copy font, filament, size, raised, thicken and spacing to every text, and height to text on this half">Apply to all text</button> <button class="ghost" data-del aria-label="Remove text ${i + 1}">Remove</button></span></div>
     <div class="asg"><span>Filament</span>${filHTML(t.slot, 'Text ' + (i + 1) + ' filament')}</div>
     ${TEXTROWS.map(r => rowHTML(...r, t[r[0]], 't' + i)).join('')}
     <p class="warn" data-warn></p>
@@ -1210,7 +1210,11 @@ textsEl.addEventListener('click', (e) => {
   else if (e.target.closest('[data-all]')) {
     pushUndo();
     const h = (x) => x.half === 'bottom' ? 'bottom' : 'top';
-    for (const o of S.texts) if (o.art && o !== t) { Object.assign(o, { art: t.art, slot: t.slot, size: t.size, depth: t.depth, bold: t.bold }); if (h(o) === h(t)) o.lat = t.lat; }
+    for (const o of S.texts) {
+      if (o === t || !!o.art !== !!t.art) continue;
+      Object.assign(o, t.art ? { art: t.art, slot: t.slot, size: t.size, depth: t.depth, bold: t.bold } : { font: t.font, slot: t.slot, size: t.size, depth: t.depth, bold: t.bold, spacing: t.spacing });
+      if (h(o) === h(t)) o.lat = t.lat;
+    }
     renderTexts(); schedule();
   }
   else if (e.target.closest('[data-del]')) { pushUndo(); S.texts.splice(i, 1); sel = Math.min(i, S.texts.length - 1); faceNext = true; selAt = performance.now(); renderTexts(); schedule(); }
@@ -1277,8 +1281,30 @@ $('#addArt').addEventListener('click', () => {
     prev ? { art: prev.art, slot: prev.slot, size: prev.size, depth: prev.depth, bold: prev.bold } : {}, artSpot()));
 });
 $('#addText').addEventListener('click', () => {
-  addItem({ text: '2026', font: 'moc', size: 12, half: 'top', lat: 26, angle: freeAngle('top', [0, 90, 270, 45, 315, 135, 225]), depth: 1, bold: 0.2, spacing: 0, slot: 3 });
+  const prev = [...S.texts].reverse().find(x => !x.art);   // new text looks like the last text
+  addItem(Object.assign({ text: 'Text', font: 'moc', size: 12, depth: 1, bold: 0.2, spacing: 0, slot: 3 },
+    prev ? { font: prev.font, size: prev.size, depth: prev.depth, bold: prev.bold, spacing: prev.spacing, slot: prev.slot } : {}, textSpot(prev)));
 });
+// Text goes round the bauble like art: the front first, then the sides (90°/270°), then the back.
+// Stays on the half of the last text until that half is full, then moves to the other half.
+function textSpot(prev) {
+  const gap = (a, b) => { const x = Math.abs(((a - b) % 360 + 360) % 360); return Math.min(x, 360 - x); };
+  const spanOf = (i) => { const inf = result && result.infos && result.infos[i]; return inf && inf.span || 50; };
+  // the new text starts as 'Text': scale the last text's width by character count
+  const newSpan = prev ? spanOf(S.texts.indexOf(prev)) * 4 / Math.max(4, prev.text.trim().length) : 30;
+  const halves = prev && prev.half === 'bottom' ? ['bottom', 'top'] : ['top', 'bottom'];
+  const front = (S.texts.find(t => !t.art) || { angle: 0 }).angle;
+  for (const half of halves) {
+    const on = S.texts.map((t, i) => [t, i]).filter(([t]) => (t.half === 'bottom' ? 'bottom' : 'top') === half);
+    const lastOn = [...on].reverse().find(([t]) => !t.art);
+    const lat = lastOn ? lastOn[0].lat : half === 'top' ? 26 : 24;
+    for (const off of [0, 90, 270, 180]) {
+      const a = ((front + off) % 360 + 360) % 360;
+      if (on.every(([t, i]) => gap(t.angle, a) >= (spanOf(i) + newSpan) / 2 + 4)) return { half, lat, angle: a };
+    }
+  }
+  return { half: halves[0], lat: 26, angle: freeAngle(halves[0], [45, 315, 135, 225, 0, 90, 270, 180]) };
+}
 
 // ---------- three ----------
 const stage = $('#stage');
