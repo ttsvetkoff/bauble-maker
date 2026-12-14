@@ -24,6 +24,7 @@
       D, t, tStd, wall: S.wall === 'light' ? 'light' : 'standard', pitch, depth, L, tc, clear: FIT[S.fit] || FIT.standard,
       hanger: S.hanger !== false,
       flat: S.flat !== false,
+      twist: Math.max(-180, Math.min(180, +S.twist || 0)),
       band: ['ring', 'dots'].includes(S.band) ? S.band : 'none', bandHalf: S.bandHalf === 'bottom' ? 'bottom' : 'top',
       capR: clamp(snap(D * 0.075, 0.5), 4.5, 8), capH: clamp(snap(D * 0.05, 0.5), 3, 6),
       loopTube: D <= 60 ? 1.6 : D <= 95 ? 1.8 : 2.0, loopMaj: D <= 60 ? 4.2 : D <= 95 ? 4.6 : 5.4,
@@ -276,7 +277,14 @@
     const { rRoot, rb, h, p, seat, Hc } = d;
     const zb = -seat, zt = zb + Hc;
     // thread run-out at both ends: the ridge is capped by a 60° cone, so no surface overhangs more than the flanks
-    const male = (z) => { const cap = Math.max(0, Math.min(z - zb, zt - z)) / TA; return (th) => rRoot + Math.min(h * prof(z / p - th / TAU, p, h), cap); };
+    // twist: the upper thread is turned by this many degrees, which turns the top half the same way when closed
+    // (fixes lettering alignment by reprinting only the coupler). With a twist the thread pauses for 0.6 mm at the
+    // joint plane and runs back in through the same 60° cone as at the ends.
+    const tw = (P.twist || 0) * Math.PI / 180, gapH = tw ? 0.3 : -1;
+    const male = (z) => {
+      const cap = Math.max(0, Math.min(z - zb, zt - z, tw ? Math.abs(z) - gapH : Infinity)) / TA, ph = z > 0 ? tw : 0;
+      return (th) => rRoot + Math.min(h * prof(z / p - (th - ph) / TAU, p, h), cap);
+    };
     const rows = [{ r: rb, z: zb }, { r: rb, z: zt }, { r: rRoot - 0.5, z: zt }];
     for (const z of steps(zt - 0.5, zb + 0.5, opts.dz)) rows.push({ r: male(z), z });
     rows.push({ r: rRoot - 0.5, z: zb });
