@@ -73,6 +73,7 @@ textarea:focus-visible,button:focus-visible,input:focus-visible{outline:2px soli
 .seg button{border:0;background:none;padding:7px 12px;min-height:36px;cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--pine);color:#fff}
 .chead{display:flex;align-items:baseline;gap:8px;margin:-2px 0 8px;font-size:13px;color:var(--muted)}.chead b{color:var(--ink);font-size:14px}
+[hidden]{display:none!important}
 .picker{display:flex;gap:6px;align-items:center;margin-bottom:10px}.picker select{flex:1;min-width:0;min-height:40px;border:1px solid var(--line);border-radius:10px;padding:6px 10px;background:var(--field);color:inherit;font-size:15px}.picker button{min-width:40px;font-size:20px;line-height:1}
 #texts .card:not(.sel){display:none}
 .card.sel{border-color:#d9a93a;box-shadow:0 0 0 2px #d9a93a55}
@@ -197,7 +198,7 @@ for (const f of FONTS) {
 // (+30° reading at 80 mm, Standard fit). Everything stays editable; Reset goes back to these.
 const ALIGN_DEFAULT_MM = -0.333;
 const DEF = {
-  P: { D: 80, hanger: true, flat: true, wall: 'standard', band: 'none', bandHalf: 'top', fit: 'standard', slots: { topShell: 1, botShell: 1, cap: 4, coupler: 3, band: 4 }, alignMM: ALIGN_DEFAULT_MM },
+  P: { D: 80, hanger: true, flat: true, wall: 'standard', band: 'none', bandHalf: 'top', twistMode: 'auto', twist: 0, fit: 'standard', slots: { topShell: 1, botShell: 1, cap: 4, coupler: 3, band: 4 }, alignMM: ALIGN_DEFAULT_MM },
   texts: [
     { text: 'Ella', font: 'lobster', size: 16, half: 'top', lat: 26, angle: 0, depth: 1, bold: 0.2, spacing: 0, slot: 3 },
     { text: 'Merry Christmas', font: 'greatvibes', size: 10, half: 'bottom', lat: 24, angle: 0, depth: 1, bold: 0.3, spacing: 0.3, slot: 2 }
@@ -224,7 +225,7 @@ if (S && !S.v5) {
   S.v5 = true;
   try { localStorage.setItem('bauble-maker-v4', JSON.stringify(S)); } catch (e) {}
 }
-S.P = { D: Math.min(115, Math.max(50, +S.P.D || 80)), hanger: S.P.hanger !== false, flat: S.P.flat !== false, wall: S.P.wall === 'light' ? 'light' : 'standard', band: ['ring', 'dots'].includes(S.P.band) ? S.P.band : 'none', bandHalf: S.P.bandHalf === 'bottom' ? 'bottom' : 'top', twist: Math.max(-90, Math.min(90, +S.P.twist || 0)), fit: G.FIT[S.P.fit] ? S.P.fit : 'standard', slots: Object.assign({}, DEF.P.slots, S.P.slots), alignMM: S.P.alignMM != null && isFinite(+S.P.alignMM) ? +S.P.alignMM : ALIGN_DEFAULT_MM };
+S.P = { D: Math.min(115, Math.max(50, +S.P.D || 80)), hanger: S.P.hanger !== false, flat: S.P.flat !== false, wall: S.P.wall === 'light' ? 'light' : 'standard', band: ['ring', 'dots'].includes(S.P.band) ? S.P.band : 'none', bandHalf: S.P.bandHalf === 'bottom' ? 'bottom' : 'top', twistMode: S.P.twistMode === 'manual' ? 'manual' : 'auto', twist: Math.max(-90, Math.min(90, +S.P.twist || 0)), fit: G.FIT[S.P.fit] ? S.P.fit : 'standard', slots: Object.assign({}, DEF.P.slots, S.P.slots), alignMM: S.P.alignMM != null && isFinite(+S.P.alignMM) ? +S.P.alignMM : ALIGN_DEFAULT_MM };
 const AP = () => G.auto(S.P);
 if (!Array.isArray(S.fil) || S.fil.length !== 4) S.fil = DEF.fil.slice();
 if (!Array.isArray(S.filNames) || S.filNames.length !== 4) S.filNames = DEF.filNames.slice();
@@ -252,12 +253,19 @@ function renderBauble() {
     <div class="asg" id="bandHalfRow" ${S.P.band === 'none' ? 'hidden' : ''}><span>Band on</span><span class="seg" role="group" aria-label="Band on">${[['top', 'Top half'], ['bottom', 'Bottom half']].map(([k, n]) => `<button data-bandhalf="${k}" aria-pressed="${S.P.bandHalf === k}">${n}</button>`).join('')}</span></div>
     <div class="asg"><span>Wall</span><span class="seg" role="group" aria-label="Wall">${[['standard', 'Standard'], ['light', 'Light']].map(([k, n]) => `<button data-wall="${k}" aria-pressed="${S.P.wall === k}">${n}</button>`).join('')}</span></div>
     <div class="asg"><span>Thread fit</span><span class="seg" role="group" aria-label="Thread fit">${['snug', 'standard', 'loose'].map(f => `<button data-fit="${f}" aria-pressed="${S.P.fit === f}">${f[0].toUpperCase() + f.slice(1)}</button>`).join('')}</span></div>
-    <div class="row"><label for="p-tw" title="Turns the top half when closed. Only the coupler changes, so reprint just the coupler.">Coupler twist</label><input type="range" id="p-tw" min="-90" max="90" step="1" value="${S.P.twist || 0}"><output id="p-twv">${S.P.twist || 0}°</output></div>
-    <p class="kxl">Coupler twist turns the top half’s lettering to the right (+) or left (−) as you face it. Reprint only the coupler, and screw its textured bed side into the bottom half.</p>
+    <div class="asg"><span>Coupler twist</span><span class="seg" role="group" aria-label="Coupler twist">${[['auto', 'Auto'], ['manual', 'Manual']].map(([k, n]) => `<button data-twm="${k}" aria-pressed="${(S.P.twistMode || 'auto') === k}">${n}</button>`).join('')}</span></div>
+    <div class="row" id="twRow" ${S.P.twistMode === 'manual' ? '' : 'hidden'}><label for="p-tw">Twist</label><input type="range" id="p-tw" min="-90" max="90" step="1" value="${S.P.twist || 0}"><output id="p-twv">${S.P.twist || 0}°</output></div>
+    <p class="kxl" id="twNote"></p>
     <p class="kxl" id="cardFit"></p>`;
   showD();
 }
-function showD() { $('#p-Dv').innerHTML = `${S.P.D}<small> mm</small>`; }
+function showD() { $('#p-Dv').innerHTML = `${S.P.D}<small> mm</small>`; showTw(); }
+function showTw() {
+  const el = $('#twNote'); if (!el) return;
+  el.textContent = S.P.twistMode === 'manual'
+    ? 'Manual: + turns the top lettering right, − left. Reprint only the coupler, textured bed side into the bottom half.'
+    : `Auto: ${S.P.D > 95 ? '−20' : '0'}° for this size, from test prints.`;
+}
 function renderAuto(P, d) {
   // ISO bank card (85.6 × 54 mm) stands on its diagonal inside: needs ~101 mm inside, plus 1.5 mm spare
   const card = d.Ri - Math.hypot(27, 42.8);
@@ -282,6 +290,8 @@ $('#baubleCard').addEventListener('click', (e) => {
   if (bb) { S.P.band = bb.dataset.band; bb.parentNode.querySelectorAll('[data-band]').forEach(x => x.setAttribute('aria-pressed', x === bb)); $('#bandHalfRow').hidden = S.P.band === 'none'; renderFil(); schedule(); return; }
   const bh = e.target.closest('[data-bandhalf]');
   if (bh) { S.P.bandHalf = bh.dataset.bandhalf; bh.parentNode.querySelectorAll('[data-bandhalf]').forEach(x => x.setAttribute('aria-pressed', x === bh)); schedule(); return; }
+  const tm = e.target.closest('[data-twm]');
+  if (tm) { S.P.twistMode = tm.dataset.twm; tm.parentNode.querySelectorAll('[data-twm]').forEach(x => x.setAttribute('aria-pressed', x === tm)); $('#twRow').hidden = S.P.twistMode !== 'manual'; showTw(); schedule(); return; }
   const w = e.target.closest('[data-wall]'); if (w) { S.P.wall = w.dataset.wall; w.parentNode.querySelectorAll('[data-wall]').forEach(x => x.setAttribute('aria-pressed', x === w)); schedule(); return; }
   const b = e.target.closest('[data-fit]'); if (!b) return;
   S.P.fit = b.dataset.fit; b.parentNode.querySelectorAll('[data-fit]').forEach(x => x.setAttribute('aria-pressed', x === b)); schedule();
@@ -676,14 +686,14 @@ function renderBatch() {
     <div class="plates">${plates.map((p, i) => `<div class="plate"><b>Plate ${i + 1}</b> · ${p.label}<br>${p.items.length} part${p.items.length > 1 ? 's' : ''} · ${p.swaps ? `~${p.swaps} swaps` : 'no swaps'}${plateSVG(p)}</div>`).join('')}</div>`;
   ex.hidden = false; ex.textContent = `Download batch · ${plates.length} plate files (.zip)`;
 }
-function snapshot() { return { P: { D: S.P.D, hanger: S.P.hanger, flat: S.P.flat, wall: S.P.wall, band: S.P.band, bandHalf: S.P.bandHalf, twist: S.P.twist || 0, fit: S.P.fit, slots: Object.assign({}, S.P.slots) }, texts: structuredClone(S.texts), name: designName(S.texts) }; }
+function snapshot() { return { P: { D: S.P.D, hanger: S.P.hanger, flat: S.P.flat, wall: S.P.wall, band: S.P.band, bandHalf: S.P.bandHalf, twistMode: S.P.twistMode === 'manual' ? 'manual' : 'auto', twist: S.P.twist || 0, fit: S.P.fit, slots: Object.assign({}, S.P.slots) }, texts: structuredClone(S.texts), name: designName(S.texts) }; }
 $('#batchCard').addEventListener('click', async (e) => {
   const li = e.target.closest('li[data-id]');
   if (e.target.id === 'bAddNew') { S.batch.push(Object.assign({ id: 'd' + Date.now().toString(36) }, snapshot())); editingId = S.batch[S.batch.length - 1].id; persist(); renderBatch(); $('#bStatus').textContent = 'Added. Change the text and add the next one.'; return; }
   if (e.target.id === 'bUpdate') { const i = S.batch.findIndex(x => x.id === editingId); if (i >= 0) S.batch[i] = Object.assign({ id: editingId }, snapshot()); persist(); renderBatch(); $('#bStatus').textContent = 'Updated.'; return; }
   if (li && e.target.closest('[data-load]')) {
     const dz = S.batch.find(x => x.id === li.dataset.id); if (!dz) return;
-    S.P.D = dz.P.D; S.P.hanger = dz.P.hanger; S.P.flat = dz.P.flat !== false; S.P.wall = dz.P.wall === 'light' ? 'light' : 'standard'; S.P.band = dz.P.band || 'none'; S.P.bandHalf = dz.P.bandHalf === 'bottom' ? 'bottom' : 'top'; S.P.twist = +dz.P.twist || 0; S.P.fit = dz.P.fit; S.P.slots = Object.assign({}, DEF.P.slots, dz.P.slots);
+    S.P.D = dz.P.D; S.P.hanger = dz.P.hanger; S.P.flat = dz.P.flat !== false; S.P.wall = dz.P.wall === 'light' ? 'light' : 'standard'; S.P.band = dz.P.band || 'none'; S.P.bandHalf = dz.P.bandHalf === 'bottom' ? 'bottom' : 'top'; S.P.twistMode = dz.P.twistMode === 'manual' ? 'manual' : 'auto'; S.P.twist = +dz.P.twist || 0; S.P.fit = dz.P.fit; S.P.slots = Object.assign({}, DEF.P.slots, dz.P.slots);
     S.texts = structuredClone(dz.texts); lastD = S.P.D; editingId = dz.id;
     renderBauble(); renderFil(); renderTexts(); schedule(); renderBatch();
     $('#bStatus').textContent = `Loaded “${dz.name}”. Edit it, then Update.`; window.scrollTo({ top: 0, behavior: 'smooth' }); return;
@@ -708,7 +718,7 @@ const cleanText = (t) => ({
   depth: num(t && t.depth, 0.6, 2.5, 1), bold: num(t && t.bold, 0, 0.8, 0.2), spacing: num(t && t.spacing, -1, 3, 0), slot: Math.round(num(t && t.slot, 1, 4, 3))
 });
 const cleanSlots = (s) => { const o = {}; for (const k of ['topShell', 'botShell', 'cap', 'coupler', 'band']) o[k] = Math.round(num(s && s[k], 1, 4, DEF.P.slots[k])); return o; };
-const cleanP = (P) => ({ D: Math.round(num(P && P.D, 50, 115, 80)), hanger: !(P && P.hanger === false), flat: !(P && P.flat === false), wall: P && P.wall === 'light' ? 'light' : 'standard', band: P && ['ring', 'dots'].includes(P.band) ? P.band : 'none', bandHalf: P && P.bandHalf === 'bottom' ? 'bottom' : 'top', twist: Math.round(num(P && P.twist, -90, 90, 0)), fit: G.FIT[P && P.fit] ? P.fit : 'standard', slots: cleanSlots(P && P.slots) });
+const cleanP = (P) => ({ D: Math.round(num(P && P.D, 50, 115, 80)), hanger: !(P && P.hanger === false), flat: !(P && P.flat === false), wall: P && P.wall === 'light' ? 'light' : 'standard', band: P && ['ring', 'dots'].includes(P.band) ? P.band : 'none', bandHalf: P && P.bandHalf === 'bottom' ? 'bottom' : 'top', twistMode: P && P.twistMode === 'manual' ? 'manual' : 'auto', twist: Math.round(num(P && P.twist, -90, 90, 0)), fit: G.FIT[P && P.fit] ? P.fit : 'standard', slots: cleanSlots(P && P.slots) });
 const hex = (c, def) => /^#[0-9a-f]{6}$/i.test(String(c)) ? String(c) : def;
 $('#bLoad').addEventListener('change', async (e) => {
   const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
