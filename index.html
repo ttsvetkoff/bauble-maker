@@ -831,7 +831,8 @@ details li{margin:4px 0}
       // the slicer lifts the whole half to put it on the bed, and the rim prints in mid-air (spaghetti).
       // So nudge the Height until the piece clears the joint (and the band / flat base), whatever was typed.
       const bottom = t.half === 'bottom', onBand = P.band && P.band !== 'none' && (bottom ? 'bottom' : 'top') === P.bandHalf;
-      const zMin = onBand ? bandTop + 0.5 : 1.0, zMax = bottom && d.rFlat > 0 ? d.zFlat - 0.6 : Infinity;
+      const EDGE = 2.5;                                  // keep every piece at least 2.5 mm from the rim, band and flat base
+      const zMin = onBand ? bandTop + EDGE : EDGE, zMax = bottom && d.rFlat > 0 ? d.zFlat - EDGE : Infinity;
       const span = (m) => { const b = bounds(m); return bottom ? [-b[5], -b[2]] : [b[2], b[5]]; };
       let tt = t, r = textMesh(tt, fontSets[i] || [], P, d), moved = 0;
       for (let k = 0; r.mesh && k < 160; k++) {
