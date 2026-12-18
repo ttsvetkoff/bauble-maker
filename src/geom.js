@@ -574,10 +574,10 @@
     if (spanDeg > 340) info.warn.push('wraps all the way round — shrink the size or the text');
     const yHalf = lay.height / 2 + (item.bold || 0);
     const phLo = item.lat * Math.PI / 180 - yHalf / R, phHi = item.lat * Math.PI / 180 + yHalf / R;
-    if (phLo < 1.0 / R) info.warn.push('crosses the seam — move it further from the seam');
+    if (phLo < 1.0 / R) info.warn.push('crosses the joint between the halves');
     const tipR = sign > 0 ? (P.hanger ? P.capR : 0) : d.rFlat;
     const phTip = tipR ? Math.acos(tipR / R) : Math.PI / 2;
-    if (phHi > phTip - 0.02) info.warn.push('runs too close to the ' + (sign > 0 ? 'cap' : 'bottom') + ' — move it toward the seam');
+    if (phHi > phTip - 0.02) info.warn.push('runs too close to the ' + (sign > 0 ? 'cap' : 'bottom') + ' — lower it (Height)');
     info.span = spanDeg;
     return { mesh, info };
   }
@@ -622,11 +622,22 @@
     const items = [];
     texts.forEach((t, i) => {
       if (!((t.art) || (t.text && t.text.trim())) || !want(t.half === 'bottom' ? 'bottom' : 'top')) { infos.push(null); return; }
-      const r = textMesh(t, fontSets[i] || [], P, d);
-      if (r.mesh && P.band && P.band !== 'none' && (t.half === 'bottom' ? 'bottom' : 'top') === P.bandHalf) {
-        const b = bounds(r.mesh), zLow = t.half === 'bottom' ? -b[5] : b[2];
-        if (zLow < bandTop + 0.5) r.info.warn.push('runs into the joint band — raise it (Height)');
+      // Keep every piece on its own half: lettering that crosses the joint ends up below the print plate,
+      // the slicer lifts the whole half to put it on the bed, and the rim prints in mid-air (spaghetti).
+      // So nudge the Height until the piece clears the joint (and the band / flat base), whatever was typed.
+      const bottom = t.half === 'bottom', onBand = P.band && P.band !== 'none' && (bottom ? 'bottom' : 'top') === P.bandHalf;
+      const zMin = onBand ? bandTop + 0.5 : 1.0, zMax = bottom && d.rFlat > 0 ? d.zFlat - 0.6 : Infinity;
+      const span = (m) => { const b = bounds(m); return bottom ? [-b[5], -b[2]] : [b[2], b[5]]; };
+      let tt = t, r = textMesh(tt, fontSets[i] || [], P, d), moved = 0;
+      for (let k = 0; r.mesh && k < 160; k++) {
+        const [lo, hi] = span(r.mesh), dir = lo < zMin ? 1 : hi > zMax ? -1 : 0;
+        if (!dir || (dir < 0 && lo - 0.5 < zMin)) break;            // fits (or too tall to fit both: keep it off the joint)
+        tt = Object.assign({}, tt, { lat: tt.lat + 0.5 * dir }); moved += 0.5 * dir;
+        if (tt.lat < 1 || tt.lat > 85) break;
+        r = textMesh(tt, fontSets[i] || [], P, d);
       }
+      if (moved) r.info.lat = tt.lat;
+      if (r.mesh && span(r.mesh)[0] < zMin - 0.01) { r.info.warn.push('is too tall for this half — make it smaller'); r.mesh = null; }
       infos.push(r.info);
       if (!r.mesh) return;
       items[i] = r.mesh;

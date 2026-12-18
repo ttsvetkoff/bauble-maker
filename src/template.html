@@ -592,6 +592,13 @@ function rebuild() {
   document.querySelectorAll('#texts .card').forEach((card, i) => {
     const info = result.infos && result.infos[i], t = S.texts[i], w = card.querySelector('[data-warn]');
     const msgs = [];
+    if (info && info.lat != null && t && Math.abs(info.lat - t.lat) > 0.01) {
+      // the app moved it so it stays on its own half: show the new Height on the slider too
+      const moved = info.lat - t.lat; t.lat = info.lat;
+      const inp = card.querySelector('input[data-k="lat"]'); if (inp) { inp.value = t.lat; inp.nextElementSibling.textContent = fmtv(t.lat, '°'); }
+      msgs.push(`Moved ${moved > 0 ? 'up' : 'down'} to Height ${t.lat}° so it stays clear of the ${moved > 0 ? 'joint' : 'flat base'}.`);
+      persist();
+    }
     if (info) { if (info.missing.length) msgs.push(`This font has no ${info.missing.join(' ')} — pick one marked Кир for Cyrillic.`); for (const m of info.warn) msgs.push((t && t.art ? 'Art ' : 'Text ') + m + '.'); }
     if (t && (t.art || (t.text && t.text.trim()))) {
       const back = result.seamDeg != null ? result.seamDeg : G.SEAM_DEG, off = Math.abs(((t.angle - back) % 360 + 540) % 360 - 180);
