@@ -497,7 +497,8 @@
     return tris;
   }
 
-  function extrude(polys, z0, z1) {
+  // hFn(x, y) optional: height of the top face at that point (for sloped undersides); default z1 everywhere
+  function extrude(polys, z0, z1, hFn) {
     const pos = [], idx = [];
     for (const pl of polys) {
       const rings = [densify(pl.outer, 0.8), ...pl.holes.map(h => densify(h, 0.8))];
@@ -531,11 +532,11 @@
         const cI = flat.length / 2; flat.push((flat[2 * v[0]] + flat[2 * v[1]] + flat[2 * v[2]]) / 3, (flat[2 * v[0] + 1] + flat[2 * v[1] + 1] + flat[2 * v[2] + 1]) / 3);
         for (let j = 0; j < poly.length; j++) base0.push(cI, poly[j], poly[(j + 1) % poly.length]);
       }
-      const tris = refine(flat, base0, 1.5);
+      const tris = refine(flat, base0, 1.2);
       const N = flat.length / 2;
       const base = pos.length / 3;
       for (let i = 0; i < N; i++) pos.push(flat[2 * i], flat[2 * i + 1], z0);
-      for (let i = 0; i < N; i++) pos.push(flat[2 * i], flat[2 * i + 1], z1);
+      for (let i = 0; i < N; i++) pos.push(flat[2 * i], flat[2 * i + 1], hFn ? hFn(flat[2 * i], flat[2 * i + 1]) : z1);
       for (let i = 0; i < tris.length; i += 3) {
         const a = tris[i], b = tris[i + 1], c = tris[i + 2];
         const cr = (flat[2 * b] - flat[2 * a]) * (flat[2 * c + 1] - flat[2 * a + 1]) - (flat[2 * b + 1] - flat[2 * a + 1]) * (flat[2 * c] - flat[2 * a]);
@@ -561,9 +562,46 @@
     if (!lay.contours.length) return { mesh: null, info };
     const polys = cleanPolys(lay.contours, item.bold || 0);
     const sink = Math.min(0.6, P.t * 0.4);
-    const flat = extrude(polys, -sink, item.depth);
     const R = d.R, sign = item.half === 'bottom' ? -1 : 1;
     const phi0 = sign * item.lat * Math.PI / 180, lam0 = item.angle * Math.PI / 180;
+    // Sloped undersides. Both halves print rim-down, so the edge of a letter that faces the joint is printed
+    // first and sticks straight out from a near-vertical wall: a little shelf in thin air (the slicer's
+    // "floating cantilever"), which curls, gets clipped by the nozzle and can knock the half off the bed.
+    // So the raised height grows from 0 at those edges at a slope that keeps every underside at ≤45° from
+    // vertical in print (steeper wall = gentler ramp); away from the edge it's the full depth.
+    const rings = []; for (const pl of polys) { rings.push(pl.outer); for (const h of pl.holes) rings.push(h); }
+    const down = -sign;                                   // layout y direction that points toward the joint
+    const inside = (x, y) => {
+      let c = false; x += 1e-7;
+      for (const r of rings) for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+        const [x1, y1] = r[i], [x2, y2] = r[j];
+        if ((x1 > x) !== (x2 > x) && y < y1 + (x - x1) / (x2 - x1) * (y2 - y1)) c = !c;
+      }
+      return c;
+    };
+    // edges whose outside lies toward the joint: the ones that get printed in mid-air
+    const segs = [];
+    for (const r of rings) for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+      const [x1, y1] = r[j], [x2, y2] = r[i], L = Math.hypot(x2 - x1, y2 - y1); if (L < 1e-6) continue;
+      const nyAbs = Math.abs(x2 - x1) / L; if (nyAbs < 0.3) continue;     // near-vertical edge: prints as a wall, fine
+      const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+      if (!inside(mx, my + down * 0.02) && inside(mx, my - down * 0.02)) segs.push([x1, y1, x2, y2]);
+    }
+    const distSeg = (x, y) => {
+      let best = Infinity;
+      for (const [x1, y1, x2, y2] of segs) {
+        const dx = x2 - x1, dy = y2 - y1, t = Math.max(0, Math.min(1, ((x - x1) * dx + (y - y1) * dy) / (dx * dx + dy * dy)));
+        best = Math.min(best, Math.hypot(x - x1 - t * dx, y - y1 - t * dy));
+      }
+      return best;
+    };
+    const OV = 38 * Math.PI / 180;                        // target: undersides no steeper than 38° from vertical
+    const hFn = (x, y) => {
+      const a = OV + Math.abs(phi0 + y / R);              // the wall leans back by the latitude, so the ramp may be steeper higher up
+      if (a >= Math.PI / 2 - 0.01 || !segs.length) return item.depth;
+      return Math.max(0, Math.min(item.depth, distSeg(x, y) * Math.tan(a)));
+    };
+    const flat = extrude(polys, -sink, item.depth, hFn);
     const cph = Math.cos(phi0);
     const mesh = transform(flat, (x, y, z) => {
       const ph = phi0 + y / R, la = lam0 + x / (R * cph), rr = R + z;
